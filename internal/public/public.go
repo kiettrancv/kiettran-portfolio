@@ -126,7 +126,7 @@ func (s server) sitemap(w http.ResponseWriter, r *http.Request) {
 		if kind == "notes" && settings.Fields["notes_enabled"] != "true" {
 			continue
 		}
-		records, err := s.store.Public(ctx, kind)
+		records, err := s.store.PublicIndex(ctx, kind)
 		if err != nil {
 			s.failed(w)
 			return

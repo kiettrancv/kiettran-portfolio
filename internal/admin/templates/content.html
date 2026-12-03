@@ -42,6 +42,7 @@
 {{if .Record.Archived}}
 <section class="panel"><p>This record is archived.</p><a href="/admin/revisions?record={{.Record.ID}}">Review earlier versions</a></section>
 {{else}}
+<script src="/cms-assets/htmx-2.0.11.min.js" defer></script>
 <div class="editor-layout">
 <form class="editor-form panel" action="/admin/{{.Kind.Key}}/save" method="post" data-watch-changes>
 <input type="hidden" id="editor-csrf" name="csrf" value="{{.CSRF}}">

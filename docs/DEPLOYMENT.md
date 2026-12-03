@@ -1,5 +1,7 @@
 # Deployment plan
 
+Use the [isolated staging checklist](STAGING.md) to verify container behavior and recovery before requesting production approval.
+
 The existing Nginx installation terminates TLS for `kiettran.site`. It proxies to one Linux container through a loopback-only host port. SQLite, uploaded media, and private inputs use a dedicated local data directory. Harbor serves images at `registry.kiettran.site/portfolio/kiettran-site`. GitLab builds, validates, scans, and publishes reviewed releases. A manual production job applies the exact digest from that pipeline.
 
 ## Preflight

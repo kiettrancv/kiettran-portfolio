@@ -2,6 +2,7 @@ package public
 
 import (
 	"context"
+	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -70,7 +71,7 @@ func (s server) shell(ctx context.Context, path string) (pageData, error) {
 		AssetRoot: assetRoot, Brand: "KietTran", Path: path, Year: time.Now().Year(),
 		Canonical: s.baseURL + path, SocialImage: s.baseURL + assetRoot + "social.jpg",
 	}
-	profiles, err := s.store.Public(ctx, "profile")
+	profiles, err := s.store.PublicTop(ctx, "profile", false, 1)
 	if err != nil {
 		return data, err
 	}
@@ -242,52 +243,83 @@ func (s server) home(ctx context.Context, data *pageData) error {
 				data.setHeroResume(section, data.Resume.Media.URL)
 			}
 		case "work":
-			projects, err := s.items(ctx, "projects")
+			data.Projects, err = s.homeProjects(ctx, configured)
 			if err != nil {
 				return err
 			}
-			for _, cfg := range configured {
-				if cfg.Slug == section.Key && cfg.Fields["project_ids"] != "" {
-					for _, id := range split(cfg.Fields["project_ids"]) {
-						for _, project := range projects {
-							if strconv.FormatInt(project.ID, 10) == id {
-								data.Projects = append(data.Projects, project)
-							}
-						}
-					}
-					projects = nil
-					break
-				}
-			}
-			for _, project := range projects {
-				if project.Featured {
-					data.Projects = append(data.Projects, project)
-				}
-			}
-			data.Projects = data.Projects[:min(4, len(data.Projects))]
 		case "experience":
-			if data.Experience, err = s.items(ctx, "experience"); err != nil {
+			if data.Experience, err = s.homeSummaries(ctx, "experience", 2); err != nil {
 				return err
 			}
-			data.Experience = data.Experience[:min(2, len(data.Experience))]
 		case "skills":
-			if data.Items, err = s.items(ctx, "skills"); err != nil {
+			if data.Items, err = s.homeSummaries(ctx, "skills", 8); err != nil {
 				return err
 			}
-			data.Items = data.Items[:min(8, len(data.Items))]
 		}
 	}
 	return nil
 }
 
+func (s server) homeProjects(ctx context.Context, configured []content.Record) ([]item, error) {
+	const maxCards = 4
+	for _, cfg := range configured {
+		if cfg.Slug != "work" || cfg.Fields["project_ids"] == "" {
+			continue
+		}
+		var cards []item
+		for _, value := range split(cfg.Fields["project_ids"]) {
+			id, err := strconv.ParseInt(value, 10, 64)
+			if err != nil {
+				continue
+			}
+			rec, err := s.store.PublicByID(ctx, "projects", id)
+			if errors.Is(err, content.ErrMissing) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			cards = append(cards, s.projectCard(ctx, rec, false))
+			if len(cards) == maxCards {
+				break
+			}
+		}
+		return cards, nil
+	}
+	records, err := s.store.PublicTop(ctx, "projects", true, maxCards)
+	if err != nil {
+		return nil, err
+	}
+	var cards []item
+	for _, record := range records {
+		cards = append(cards, s.projectCard(ctx, record, false))
+	}
+	return cards, nil
+}
+
+func (s server) homeSummaries(ctx context.Context, kind string, limit int) ([]item, error) {
+	records, err := s.store.PublicTop(ctx, kind, false, limit)
+	if err != nil {
+		return nil, err
+	}
+	var summaries []item
+	for _, rec := range records {
+		summaries = append(summaries, item{Record: rec, URL: "/" + kind + "#" + rec.Slug})
+	}
+	return summaries, nil
+}
+
 func (data *pageData) setHeroResume(current section, resumeURL string) {
+	if current.Secondary.URL != "/resume#download" {
+		return
+	}
 	for i := range data.Sections {
 		if data.Sections[i].Key != current.Key {
 			continue
 		}
-		if resumeURL != "" && current.Secondary.URL == "/resume#download" {
+		if resumeURL != "" {
 			data.Sections[i].Secondary.URL = resumeURL
-		} else if resumeURL == "" {
+		} else {
 			data.Sections[i].Secondary = link{"View résumé", "/resume"}
 		}
 	}
@@ -301,28 +333,35 @@ func homeSections(configured []content.Record, settings content.Record) []sectio
 		{Key: "skills", Title: "Technical skills", Primary: link{"View skills", "/skills"}},
 		{Key: "contact", Title: "Get in touch", Primary: link{"Contact", "/contact"}},
 	}
-	var result []section
-	seen := map[string]bool{}
+	bySlug := make(map[string]content.Record, len(configured))
 	for _, cfg := range configured {
-		seen[cfg.Slug] = true
-		if cfg.Archived || !cfg.Enabled {
-			continue
-		}
-		for _, feature := range features {
-			if feature.Key != cfg.Slug {
+		bySlug[cfg.Slug] = cfg
+	}
+	type placement struct {
+		section
+		position int
+	}
+	var placed []placement
+	for i, feature := range features {
+		position := (i + 1) * 10
+		if cfg, ok := bySlug[feature.Key]; ok {
+			if cfg.Archived || !cfg.Enabled {
 				continue
 			}
+			position = cfg.Position
 			feature.Title, feature.Description, feature.Body = cfg.Title, cfg.Summary, cfg.Body
 			feature.Layout = first(cfg.Fields["layout"], feature.Layout)
 			feature.Primary = link{first(cfg.Fields["cta_label"], feature.Primary.Label), first(cfg.Fields["cta_url"], feature.Primary.URL)}
 			feature.Secondary = link{first(cfg.Fields["secondary_cta_label"], feature.Secondary.Label), first(cfg.Fields["secondary_cta_url"], feature.Secondary.URL)}
-			result = append(result, feature)
 		}
+		placed = append(placed, placement{feature, position})
 	}
-	for _, feature := range features {
-		if !seen[feature.Key] {
-			result = append(result, feature)
-		}
+	slices.SortStableFunc(placed, func(a, b placement) int {
+		return a.position - b.position
+	})
+	result := make([]section, 0, len(placed))
+	for _, feature := range placed {
+		result = append(result, feature.section)
 	}
 	return result
 }
@@ -451,14 +490,12 @@ func (data pageData) HasHero() bool {
 }
 
 func (s server) resume(ctx context.Context) (item, error) {
-	records, err := s.store.Public(ctx, "resume")
+	rec, err := s.store.CurrentResume(ctx)
+	if errors.Is(err, content.ErrMissing) {
+		return item{}, nil
+	}
 	if err != nil {
 		return item{}, err
 	}
-	for _, rec := range records {
-		if rec.Fields["current"] == "true" {
-			return s.item(ctx, rec, false, nil), nil
-		}
-	}
-	return item{}, nil
+	return s.item(ctx, rec, false, nil), nil
 }

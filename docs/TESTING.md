@@ -54,3 +54,5 @@ pnpm run audit
 On Windows, build `portfolio.exe` and `portfolio-cli.exe` at the repository root. The test harness uses installed Microsoft Edge. Use `PORTFOLIO_SERVER_BIN` and `PORTFOLIO_CLI_BIN` for other binary paths, `PLAYWRIGHT_CHROME_PATH` for another browser, and `PORTFOLIO_TEST_PORT` if the default loopback port is occupied. The race detector requires a supported MinGW-w64 compiler on Windows. On Linux, use an available CGO compiler.
 
 The browser commands create and remove a temporary example database. Screenshot and audit output goes to `.work/qa` unless `PORTFOLIO_QA_DIR` is set. See the [visual QA captures](qa/README.md) and [performance report](PERFORMANCE.md) for the observed results.
+
+The independent audit adds `node tests/browser/phase9.mjs` and `node tests/browser/phase9-import.mjs` from the repository root. They cover the full CMS workflow and restart, and actual extraction and review of all nine document formats. GitLab runs both scripts after the general browser suite. The [staging checklist](STAGING.md) describes the native measurement and restore harness.

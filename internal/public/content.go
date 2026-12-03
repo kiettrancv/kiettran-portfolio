@@ -42,7 +42,7 @@ func (s server) image(ctx context.Context, id string, preview bool, kind string)
 func (s server) references(ctx context.Context, kind string) (map[int64]content.Record, error) {
 	index := make(map[int64]content.Record)
 	for _, relation := range relations[kind] {
-		records, err := s.store.Public(ctx, relation.Value)
+		records, err := s.store.PublicIndex(ctx, relation.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -58,6 +58,13 @@ func (s server) items(ctx context.Context, kind string) ([]item, error) {
 	if err != nil || len(records) == 0 {
 		return nil, err
 	}
+	if kind == "projects" {
+		cards := make([]item, 0, len(records))
+		for _, record := range records {
+			cards = append(cards, s.projectCard(ctx, record, false))
+		}
+		return cards, nil
+	}
 	index, err := s.references(ctx, kind)
 	if err != nil {
 		return nil, err
@@ -69,22 +76,30 @@ func (s server) items(ctx context.Context, kind string) ([]item, error) {
 	return out, nil
 }
 
+func (s server) projectCard(ctx context.Context, rec content.Record, preview bool) item {
+	fields := rec.Fields
+	return item{
+		Record: rec,
+		URL:    "/projects/" + rec.Slug,
+		Tone:   designTone(fields["category"]),
+		Date:   dateRange(fields),
+		Media:  s.image(ctx, fields["cover_id"], preview, "image"),
+		Links:  collectLinks(fields, "Source code", "github_url", "Live demo", "demo_url", "Documentation", "documentation_url"),
+	}
+}
+
 func (s server) item(ctx context.Context, rec content.Record, preview bool, index map[int64]content.Record) item {
 	entry := item{Record: rec}
 	fields := rec.Fields
 	switch rec.Kind {
 	case "projects":
-		entry.URL = "/projects/" + rec.Slug
-		entry.Tone = designTone(fields["category"])
-		entry.Date = dateRange(fields)
-		entry.Media = s.image(ctx, fields["cover_id"], preview, "image")
+		entry = s.projectCard(ctx, rec, preview)
 		entry.Diagram = s.image(ctx, fields["diagram_id"], preview, "image")
 		for _, id := range split(fields["gallery_ids"]) {
 			if img := s.image(ctx, id, preview, "image"); img.URL != "" {
 				entry.Gallery = append(entry.Gallery, img)
 			}
 		}
-		entry.Links = collectLinks(fields, "Source code", "github_url", "Live demo", "demo_url", "Documentation", "documentation_url")
 		entry.Facts = collectDetails(fields, []detail{{"Category", "category"}, {"Status", "status"}, {"Experience type", "experience_type"}, {"Technologies", "technologies"}})
 		if entry.Date != "" {
 			entry.Facts = append(entry.Facts, detail{"Dates", entry.Date})

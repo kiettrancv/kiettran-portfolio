@@ -20,6 +20,7 @@ validate:
     - go mod verify
     - go vet -mod=readonly ./...
     - for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+    - bash tests/ops/rotation.sh
     - export DATA_DIR="$(mktemp -d)"
     - go run -mod=readonly ./cmd/cli validate
     - go run -mod=readonly ./cmd/cli migrate
@@ -48,6 +49,8 @@ browser_tests:
     - pnpm install --frozen-lockfile
     - pnpm exec playwright install chromium --with-deps
     - pnpm test
+    - node phase9.mjs
+    - node phase9-import.mjs
 
 go_security:
   stage: security
@@ -93,8 +96,7 @@ build_image:
   script:
     - docker compose --env-file .env.example config --quiet
     - |
-      timestamp=$(printf '%s' "$CI_COMMIT_TIMESTAMP" | cut -c 1-19 | tr T ' ')
-      build_epoch=$(date -u -d "$timestamp" +%s)
+      build_epoch=$(git show -s --format=%ct "$CI_COMMIT_SHA")
       docker build --pull --build-arg "VCS_REF=$CI_COMMIT_SHA" --build-arg "SOURCE_DATE_EPOCH=$build_epoch" \
         --build-arg "GO_IMAGE=${GO_BASE_IMAGE:-golang:1.27.4-trixie}" \
         --build-arg "RUNTIME_IMAGE=${RUNTIME_BASE_IMAGE:-gcr.io/distroless/static-debian13:nonroot}" \
@@ -147,9 +149,9 @@ publish_image:
       docker load -i portfolio-image.tar
       docker tag "kiettran-site:$CI_COMMIT_SHA" "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
       docker push "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
-      digest_ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$HARBOR_REPOSITORY:$CI_COMMIT_SHA")
-      printf '%s\n' "$digest_ref" | grep -Eq "^$HARBOR_REPOSITORY@sha256:[0-9a-f]{64}$"
-      printf 'PUBLISHED_IMAGE=%s\n' "$digest_ref" > release.env
+      digest=$(docker buildx imagetools inspect "$HARBOR_REPOSITORY:$CI_COMMIT_SHA" --format '{{.Manifest.Digest}}')
+      printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      printf 'PUBLISHED_IMAGE=%s@%s\n' "$HARBOR_REPOSITORY" "$digest" > release.env
   artifacts:
     expire_in: 30 days
     reports:

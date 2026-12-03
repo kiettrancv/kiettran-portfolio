@@ -1,0 +1,82 @@
+{
+  "conditions": {
+    "date": "2026-12-03T08:04:16.997Z",
+    "platform": "10.0.26200",
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "logicalCPUs": 24,
+    "runtime": "native Windows, uncapped, loopback"
+  },
+  "idle": {
+    "elapsedMs": 2014.6196,
+    "cpuMs": 0,
+    "rssAfterBytes": 20258816,
+    "lifetimePeakBytes": 20258816
+  },
+  "browsing": {
+    "count": 100,
+    "concurrency": 1,
+    "p50Ms": 2.2348000000001775,
+    "p95Ms": 4.373300000000199,
+    "elapsedMs": 251.35740000000033,
+    "cpuMs": 187.5,
+    "rssAfterBytes": 29077504,
+    "lifetimePeakBytes": 29507584
+  },
+  "concurrent": {
+    "count": 240,
+    "concurrency": 4,
+    "p50Ms": 2.4999000000007072,
+    "p95Ms": 5.71979999999985,
+    "elapsedMs": 203.57210000000032,
+    "cpuMs": 453.125,
+    "rssAfterBytes": 32108544,
+    "lifetimePeakBytes": 32796672
+  },
+  "administrator": {
+    "elapsedMs": 130.9448999999995,
+    "cpuMs": 93.75,
+    "rssAfterBytes": 66199552,
+    "lifetimePeakBytes": 66199552
+  },
+  "upload": {
+    "bytes": 419191,
+    "elapsedMs": 102.73439999999937,
+    "cpuMs": 78.125,
+    "rssAfterBytes": 73560064,
+    "lifetimePeakBytes": 73560064
+  },
+  "import": {
+    "bytes": 1044000,
+    "elapsedMs": 31.77680000000055,
+    "cpuMs": 31.25,
+    "rssAfterBytes": 83787776,
+    "lifetimePeakBytes": 83787776
+  },
+  "backup": {
+    "snapshot": {
+      "cpuMs": 31.25,
+      "peakRssBytes": 19214336,
+      "elapsedMs": 75.8054
+    },
+    "pack": {
+      "cpuMs": 15.625,
+      "peakRssBytes": 8527872,
+      "elapsedMs": 248.122
+    },
+    "bytes": 121313,
+    "sha256": "fc1e465649a505850ca5fd561da1c2c0ce4d477d9ad175302a81561469552f67"
+  },
+  "restore": {
+    "verified": [
+      "database integrity and foreign keys",
+      "snapshot byte identity",
+      "published content",
+      "separate private draft",
+      "media bytes and draft/published/revision scopes",
+      "related skill in published output",
+      "saved revision",
+      "owner can log in",
+      "private source denial and owner download"
+    ]
+  }
+}

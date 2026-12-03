@@ -1,5 +1,38 @@
 # Engineering release report
 
+## Phase 9 decision
+
+**CONDITIONAL GO for isolated staging.** Independent verification found and fixed release-blocking template, shell and configuration-preflight defects. The Go and race suites, actual CMS and import browser workflows, native recovery and Compose rendering passed. The Linux container, registry permissions and reverse proxy still require the staging checklist. Production remains pending.
+
+See the [independent audit](AUDIT.md), [Phase 9 screenshots](qa/phase9/README.md), [format capability matrix](IMPORT_CAPABILITIES.md), [performance measurements](PERFORMANCE.md) and [staging checklist](STAGING.md).
+
+## Running local preview
+
+The loopback server uses the synthetic dataset in `.work/phase9-preview`. Project details and public pages require no credentials. Admin dashboard and Import Studio redirect to sign-in until an owner session exists.
+
+| View | URL |
+| --- | --- |
+| Homepage | [Open homepage](http://127.0.0.1:18181/) |
+| Projects | [Open projects](http://127.0.0.1:18181/projects) |
+| Project detail | [Open synthetic registry case study](http://127.0.0.1:18181/projects/registry-lab) |
+| Admin login | [Open login](http://127.0.0.1:18181/admin/login) |
+| Admin dashboard | [Open dashboard](http://127.0.0.1:18181/admin/dashboard) |
+| Content Import Studio | [Open Import Studio](http://127.0.0.1:18181/admin/imports) |
+
+To use this preview as its local owner, run the following in PowerShell 7 from the repository root. Use a unique password of at least 15 characters. The CLI receives it on stdin, and the preview can then authenticate without restarting.
+
+```powershell
+$env:DATA_DIR = (Resolve-Path '.work/phase9-preview').Path
+$env:DATABASE_PATH = Join-Path $env:DATA_DIR 'portfolio.db'
+$portfolioPassword = Read-Host -MaskInput 'Local owner password'
+$portfolioPassword | go run ./cmd/cli owner set kiet
+Remove-Variable portfolioPassword
+```
+
+For another isolated local run, the [README](../README.md) provides migration, seed, owner initialization and server commands. Any explicit database or media path overrides must point at the same isolated dataset. The published demo seed is accepted in development mode. The real owner seed creates drafts.
+
+## Release candidate overview
+
 The local release candidate includes the public portfolio, authenticated CMS, Content Import Studio and deployment and recovery tooling. The supplied owner information is available as editable drafts. Browser screenshots and performance measurements use a separate synthetic portfolio.
 
 ## Architecture and versions
@@ -27,7 +60,7 @@ See [architecture](ARCHITECTURE.md), [database design](DATABASE.md) and [design]
 - Local TXT, Markdown, JSON, YAML, CSV, DOCX, XLSX, text PDF, HTML and supported image intake with private review, duplicate detection, field mapping, draft-only application and retained-source controls. Optional OpenAI-compatible assistance requires explicit per-request consent and remains disabled by default.
 - Multi-stage Dockerfile, Compose constraints, Nginx integration example, GitLab validation and protected Harbor release flow, health checks, operator commands, backup retention and isolated restore tooling.
 
-## Local verification
+## Phase 8 verification baseline
 
 - Formatting, Go tests with race detection, go vet, Go module verification, and source-level govulncheck passed. The scanner found zero known reachable vulnerabilities in the checked Go source. Windows race checks used a workspace-local, hash-verified LLVM-MinGW 20261202 compiler. [Compiler release](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202)
 - Playwright exercised the public project and PDF, owner sign-in, draft editing, Markdown preview, public publication, skill edit, structured import review and draft application, revision restoration, signed-out access denial, and responsive UI. Representative axe checks passed.
@@ -55,7 +88,7 @@ Complete the [deployment checklist](DEPLOYMENT.md) and follow the [runbook](RUNB
 
 - Authorize and execute the protected production deployment after a real Docker build, stage smoke checks, resource-limit inspection, and validation of Harbor and the proxy on the target host.
 - Verify personal details and attach a real résumé PDF, approved images, credential links and project evidence in the CMS.
-- Configure a Git author identity if local phase commits are wanted. This checkout has no configured author.
+- This checkout has a configured Git author. The prior implementation and Phase 9 audit were organized into local commits. No remote is configured.
 - Collect production INP and measure representative heavy imports under enforced resource limits. Test any external AI endpoint using expressly approved input before accepting its output for publication.
 
 Optional TOTP, OCR, legacy binary Office formats, a contact form, arbitrary custom page layouts and full multilingual public navigation are deferred. The data model supports future locale-specific content, and Vietnamese glyph coverage is available in the shipped fonts. Existing servers, registry and DNS remain under the owner's control.

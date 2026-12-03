@@ -47,7 +47,8 @@ func run(ctx context.Context, args []string, input io.Reader) error {
 	switch args[0] {
 	case "validate":
 		if len(args) == 1 {
-			return nil
+			_, err := config.ParseAI(os.Getenv)
+			return err
 		}
 	case "healthcheck":
 		if len(args) == 1 {

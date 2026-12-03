@@ -99,7 +99,7 @@ func (s *studio) recordAssisted(ctx context.Context, reviewed string, candidates
 	if len(candidates) < 1 || len(candidates) > 12 {
 		return 0, fmt.Errorf("provider proposal count is invalid")
 	}
-	resolver := matcher{store: s.store, cache: make(map[string][]content.Record)}
+	resolver := matcher{store: s.store, cache: make(map[string][]draftTarget)}
 	var proposals []change
 	for _, candidate := range candidates {
 		proposal, err := resolver.match(ctx, candidate, 0)

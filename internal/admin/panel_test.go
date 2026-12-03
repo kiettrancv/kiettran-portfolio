@@ -100,6 +100,7 @@ func TestLoginCSRFAndProtectedRoutes(t *testing.T) {
 	check("GET", "/admin/dashboard", nil, 303)
 	check("POST", "/admin/projects/save", nil, 401)
 	body, _ := check("GET", "/admin/login", nil, 200)
+	check("POST", "/admin/login", url.Values{"csrf": {csrf(body)}, "username": {user}, "password": {strings.Repeat("a", 12<<10)}}, 413)
 	check("POST", "/admin/login", url.Values{"csrf": {"wrong"}}, 403)
 	check("POST", "/admin/login", url.Values{"csrf": {csrf(body)}, "username": {user}, "password": {password}}, 303)
 	check("GET", "/admin/dashboard", nil, 200)

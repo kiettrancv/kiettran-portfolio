@@ -18,7 +18,7 @@ type editReview struct {
 	Kind                 content.KindDef
 	Candidate            Candidate
 	Fields               []fieldEditor
-	Targets              []content.Record
+	Targets              []draftTarget
 }
 type difference struct{ Label, Before, After string }
 type sourceView struct {
@@ -101,13 +101,13 @@ func (s *studio) review(w http.ResponseWriter, r *http.Request) {
 			for _, d := range kind.Fields {
 				selected.Fields = append(selected.Fields, fieldEditor{Definition: d, Value: selected.Candidate.Fields[d.Key]})
 			}
-			targets, err := s.store.Drafts(ctx, kind.Key)
+			targets, err := importTargets(ctx, s.store.DB, kind.Key)
 			if err != nil {
 				s.notice(w, r, 500, "Could not read possible draft targets.")
 				return
 			}
 			for _, d := range targets {
-				if d.Locale == "en" && !d.Archived {
+				if !d.Archived {
 					selected.Targets = append(selected.Targets, d)
 				}
 			}

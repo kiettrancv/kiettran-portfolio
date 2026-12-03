@@ -114,5 +114,5 @@
 {{end}}
 
 {{define "tags"}}
-{{with csv .}}<ul class="tags" aria-label="Technologies">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{if .}}{{with csv .}}<ul class="tags" aria-label="Technologies">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}{{end}}
 {{end}}

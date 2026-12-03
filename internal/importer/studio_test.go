@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"mime/multipart"
 	"net/http"
@@ -13,10 +14,77 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"kiettran.site/portfolio/internal/content"
 	"kiettran.site/portfolio/internal/database"
 )
+
+func phase9Studio(t *testing.T, config Config) (*http.ServeMux, *content.Store) {
+	t.Helper()
+	config.PrivateDir = t.TempDir()
+	ctx := context.Background()
+	db, err := database.Open(ctx, filepath.Join(config.PrivateDir, "imports.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := database.Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	store := &content.Store{DB: db}
+	mux := http.NewServeMux()
+	if err := Register(mux, store, func(w http.ResponseWriter, _ *http.Request, status int, _ string, body template.HTML) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}, func(*http.Request) string { return "fixture" }, config); err != nil {
+		t.Fatal(err)
+	}
+	return mux, store
+}
+
+func TestReviewBudgetBoundsCombinedSnapshots(t *testing.T) {
+	_, store := phase9Studio(t, Config{})
+	ctx := context.Background()
+	tx, err := store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	now := time.Now().Unix()
+	job, err := tx.ExecContext(ctx, "INSERT INTO import_jobs(mode,status,created,updated) VALUES('manual','review',?,?)", now, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobID, err := job.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := tx.ExecContext(ctx, "INSERT INTO import_sources(job_id,name,created) VALUES(?,?,?)", jobID, "large-portfolio.txt", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceID, err := source.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("Synthetic operations evidence. ", 3000)
+	for i := 0; i < maxJobChanges; i++ {
+		title := fmt.Sprintf("Synthetic project %d", i)
+		previous := content.Record{Kind: "projects", Title: title, Slug: content.Slug(title), Body: body}
+		updated := previous
+		updated.Summary = "Updated practice evidence"
+		proposal := change{State: "update", Candidate: Candidate{Kind: "projects", Title: title, Body: body}, Before: previous, After: updated}
+		err := writeChange(ctx, tx, jobID, sourceID, proposal)
+		if errors.Is(err, errReviewBudget) && i > 1 {
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatal("job accepted review content beyond its byte limit")
+}
 
 func TestDraftOnlyApplyRollsBackOnConflict(t *testing.T) {
 	ctx := context.Background()

@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,7 +7,7 @@ import { setTimeout } from "node:timers/promises";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 export const username = "fixture-owner";
-export const password = "fixture-only-portfolio-password";
+export const password = randomBytes(24).toString("base64url");
 
 export function cliEnvironment() {
   const suffix = process.platform === "win32" ? ".exe" : "";
@@ -36,6 +37,7 @@ export async function launchFixture() {
     DATA_DIR: data,
     LOG_LEVEL: "warn",
     MAX_UPLOAD_SIZE_MB: "2",
+    AI_ENABLED: "false",
   };
   function call(args, input) {
     const result = spawnSync(cli, args, { cwd: root, env, input, encoding: "utf8" });
@@ -44,17 +46,19 @@ export async function launchFixture() {
   }
   let processHandle;
   let logs = "";
-  const stop = async () => {
+  const stopProcess = async () => {
     if (processHandle && processHandle.exitCode === null && processHandle.signalCode === null) {
       const ended = new Promise(resolve => processHandle.once("exit", resolve));
       processHandle.kill();
       await Promise.race([ended, setTimeout(2500)]);
     }
+    processHandle = undefined;
+  };
+  const stop = async () => {
+    await stopProcess();
     await rm(data, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
   };
-  try {
-    call(["seed", "--demo"]);
-    call(["owner", "set", username], password + "\n");
+  const startProcess = async () => {
     processHandle = spawn(server, [], { cwd: root, env, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     processHandle.stderr.on("data", chunk => { logs = (logs + chunk).slice(-16000); });
     let launchError;
@@ -64,21 +68,35 @@ export async function launchFixture() {
       if (processHandle.exitCode !== null) throw new Error(logs.trim() || "Application stopped before readiness");
       try {
         if ((await fetch(base + "/readyz")).ok) {
-          return { base, data, stop, pid: processHandle.pid, logs: () => logs };
+          return;
         }
       } catch {
         await setTimeout(100);
       }
     }
     throw new Error("Application startup timed out\n" + logs);
+  };
+  try {
+    call(["seed", "--demo"]);
+    call(["owner", "set", username], password + "\n");
+    await startProcess();
+    return {
+      base, data, stop, logs: () => logs,
+      get pid() { return processHandle?.pid; },
+      async restart() {
+        await stopProcess();
+        await startProcess();
+      },
+    };
   } catch (error) {
     await stop();
     throw error;
   }
 }
 
-export function demoPDF() {
-  const stream = "BT /F1 18 Tf 72 720 Td (Synthetic portfolio resume) Tj ET";
+export function demoPDF(text = "Synthetic portfolio resume") {
+  const line = text.replace(/[\\()]/g, "\\$&");
+  const stream = `BT /F1 18 Tf 72 720 Td (${line}) Tj ET`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

@@ -17,7 +17,6 @@ import (
 
 type FieldDef struct {
 	Key, Label, Type string
-	Choices          []string
 }
 
 type KindDef struct {

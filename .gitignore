@@ -1,6 +1,9 @@
 /.work/
 /data/
 /backups/
+/archives/
+/private/
+/uploads/
 /.release/
 .docker-auth/
 /.env
@@ -13,5 +16,17 @@
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-shm
+*.sqlite3-wal
+*.tgz
+*.tar.gz
+*.tar.gz.sha256
+*.pem
+*.key
+*.pfx
 *.test
 node_modules/

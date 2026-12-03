@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func TestArchiveRoundTrip(t *testing.T) {
+	t.Setenv("BACKUP_MAX_BYTES", "")
 	dir := t.TempDir()
 	sources := map[string]string{
 		"portfolio.db":       "synthetic database fixture",
@@ -50,5 +52,22 @@ func TestArchiveRoundTrip(t *testing.T) {
 	}
 	if err := unpack(archive, digest, restore); err == nil {
 		t.Fatal("restore accepted an existing destination")
+	}
+	t.Setenv("BACKUP_MAX_BYTES", "12")
+	if err := unpack(archive, digest, filepath.Join(dir, "over-budget")); err == nil || !strings.Contains(err.Error(), "size or entry limit") {
+		t.Fatalf("restore did not reject a backup over the extraction budget: %v", err)
+	}
+	if err := pack(dir, filepath.Join(dir, "portfolio.db"), filepath.Join(dir, "too-large.tgz"), "test-image", filepath.Join(dir, "compose.yaml")); err == nil {
+		t.Fatal("archive writer accepted the same data over the byte budget")
+	}
+}
+
+func TestArchiveBudgetCapsNumberOfEntries(t *testing.T) {
+	budget := archiveBudget{remaining: 4, entries: maxBackupEntries - 1}
+	if err := budget.take(0); err != nil {
+		t.Fatal(err)
+	}
+	if err := budget.take(0); err == nil {
+		t.Fatal("archive accepted more than the entry budget")
 	}
 }

@@ -374,7 +374,7 @@ func (s *studio) extractSource(ctx context.Context, jobID int64, mode string, in
 		result.Text = ""
 	}
 	var list []change
-	resolver := matcher{store: s.store, cache: make(map[string][]content.Record)}
+	resolver := matcher{store: s.store, cache: make(map[string][]draftTarget)}
 	for _, c := range result.Candidates {
 		proposal, err := resolver.match(ctx, c, 0)
 		if err != nil {
@@ -400,7 +400,19 @@ func (s *studio) extractSource(ctx context.Context, jobID int64, mode string, in
 		return 0, false, err
 	}
 	for _, c := range list {
-		if err := writeChange(ctx, tx, jobID, sourceID, c); err != nil {
+		err := writeChange(ctx, tx, jobID, sourceID, c)
+		if errors.Is(err, errReviewBudget) {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM import_changes WHERE job_id=? AND source_id=?", jobID, sourceID); err != nil {
+				return 0, false, err
+			}
+			problem = errReviewBudget.Error()
+			if _, err := tx.ExecContext(ctx, "UPDATE import_sources SET problem=?,extracted='' WHERE id=?", problem, sourceID); err != nil {
+				return 0, false, err
+			}
+			list = nil
+			break
+		}
+		if err != nil {
 			return 0, false, err
 		}
 	}

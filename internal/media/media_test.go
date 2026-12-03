@@ -3,6 +3,8 @@ package media
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -52,6 +54,9 @@ func TestMediaVisibilityAndRetention(t *testing.T) {
 		if w.Code != status {
 			t.Fatalf("serve %v: got %d want %d", public, w.Code, status)
 		}
+		if status == http.StatusNotFound && !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+			t.Fatal("missing or private file response is cacheable")
+		}
 	}
 	assertServe(true, a.ID, http.StatusNotFound)
 	assertServe(false, a.ID, http.StatusOK)
@@ -77,6 +82,75 @@ func TestMediaVisibilityAndRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertServe(true, a.ID, http.StatusNotFound)
+	localized, err := store.Save(ctx, content.Record{
+		Kind: "projects", Locale: "vi", Title: "Localized fixture", Enabled: true, Fields: map[string]string{"cover_id": a.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublication(ctx, localized.ID, localized.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	assertServe(true, a.ID, http.StatusNotFound)
+	note, err := store.Save(ctx, content.Record{
+		Kind: "notes", Title: "Notes attachment", Enabled: true, Fields: map[string]string{"cover_id": a.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublication(ctx, note.ID, note.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	assertServe(true, a.ID, http.StatusNotFound)
+	settings, err := store.Save(ctx, content.Record{
+		Kind: "settings", Slug: "site", Title: "Site settings", Enabled: true, Fields: map[string]string{"notes_enabled": "true"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublication(ctx, settings.ID, settings.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	assertServe(true, a.ID, http.StatusOK)
+	settings.Fields["notes_enabled"] = "false"
+	settings, err = store.Save(ctx, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertServe(true, a.ID, http.StatusOK)
+	if err := store.SetPublication(ctx, settings.ID, settings.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	assertServe(true, a.ID, http.StatusNotFound)
+	assertServe(false, a.ID, http.StatusOK)
+	const resumeID = "00000000000000000000000000000001"
+	if _, err := db.ExecContext(ctx, `INSERT INTO media_assets(id,mime,title,size,public,created)
+		VALUES(?,'application/pdf','Résumé asset fixture',1,1,0)`, resumeID); err != nil {
+		t.Fatal(err)
+	}
+	resume, err := store.Save(ctx, content.Record{
+		Kind: "resume", Title: "Previous résumé", Enabled: true, Fields: map[string]string{"media_id": resumeID, "current": "false"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublication(ctx, resume.ID, resume.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Get(ctx, resumeID, true); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("non-current résumé is available through public media: %v", err)
+	}
+	resume.Fields["current"] = "true"
+	resume, err = store.Save(ctx, resume)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublication(ctx, resume.ID, resume.Version, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Get(ctx, resumeID, true); err != nil {
+		t.Fatalf("current résumé is unavailable: %v", err)
+	}
 	if err := lib.Delete(ctx, a.ID); err == nil {
 		t.Fatal("deleted media still referenced by draft or revision")
 	}

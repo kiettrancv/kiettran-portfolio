@@ -22,16 +22,45 @@ type change struct {
 	Before, After            content.Record
 }
 
+const overlapWarning = "Another proposal targets this draft. Reject one proposal or edit the target, then compare again."
+const maxReviewBytes = 12 << 20
+
+var errReviewBudget = errors.New("The combined review exceeds 12 MiB. Split the source into smaller jobs.")
+
 type matcher struct {
 	store *content.Store
-	cache map[string][]content.Record
+	cache map[string][]draftTarget
 }
 
-func (m matcher) drafts(ctx context.Context, kind string) ([]content.Record, error) {
+type draftTarget struct {
+	ID          int64
+	Slug, Title string
+	Archived    bool
+}
+
+func importTargets(ctx context.Context, db *sql.DB, kind string) ([]draftTarget, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, slug, title, archived FROM records
+	 WHERE kind=? AND locale='en' ORDER BY archived, position, id LIMIT 2000`, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []draftTarget
+	for rows.Next() {
+		var target draftTarget
+		if err := rows.Scan(&target.ID, &target.Slug, &target.Title, &target.Archived); err != nil {
+			return nil, err
+		}
+		out = append(out, target)
+	}
+	return out, rows.Err()
+}
+
+func (m matcher) targets(ctx context.Context, kind string) ([]draftTarget, error) {
 	if records, ok := m.cache[kind]; ok {
 		return records, nil
 	}
-	records, err := m.store.Drafts(ctx, kind)
+	records, err := importTargets(ctx, m.store.DB, kind)
 	if err == nil {
 		m.cache[kind] = records
 	}
@@ -58,40 +87,44 @@ func (m matcher) match(ctx context.Context, c Candidate, target int64) (change, 
 			return result, nil
 		}
 	}
-	drafts, err := m.drafts(ctx, c.Kind)
+	drafts, err := m.targets(ctx, c.Kind)
 	if err != nil {
 		return result, err
 	}
-	var before content.Record
-	var matches []content.Record
+	var matchID int64
+	var matches []int64
 	slug := content.Slug(c.Slug)
 	if slug == "" {
 		slug = content.Slug(canonicalName(c.Kind, c.Title))
 	}
 	for _, d := range drafts {
-		if d.Locale != "en" {
-			continue
-		}
-		if target != 0 && d.ID == target {
-			before = d
-		}
 		if d.Slug == slug || nameKey(c.Kind, d.Title) == nameKey(c.Kind, c.Title) {
-			matches = append(matches, d)
+			matches = append(matches, d.ID)
 		}
 	}
 	switch {
-	case target != 0 && (before.ID == 0 || before.Archived):
-		result.Warning = "The chosen draft is unavailable. Choose an active English draft."
-		return result, nil
+	case target != 0:
+		matchID = target
 	case target == 0 && len(matches) > 1:
 		result.Warning = "More than one draft matches this title or slug. Choose the target explicitly."
 		return result, nil
 	case target == 0 && len(matches) == 1:
-		before = matches[0]
+		matchID = matches[0]
 	}
-	if before.Archived {
-		result.Warning = "Restore the matching archived record in the CMS before importing this update."
-		return result, nil
+	var before content.Record
+	if matchID != 0 {
+		before, err = m.store.Draft(ctx, matchID)
+		if errors.Is(err, content.ErrMissing) || (err == nil && (before.Kind != c.Kind || before.Locale != "en" || (target != 0 && before.Archived))) {
+			result.Warning = "The chosen draft is unavailable. Choose an active English draft."
+			return result, nil
+		}
+		if err != nil {
+			return result, err
+		}
+		if before.Archived {
+			result.Warning = "Restore the matching archived record in the CMS before importing this update."
+			return result, nil
+		}
 	}
 	result.Before = before
 	after := before
@@ -126,7 +159,7 @@ func (m matcher) match(ctx context.Context, c Candidate, target int64) (change, 
 		return result, nil
 	}
 	for _, d := range drafts {
-		if d.Locale == after.Locale && d.ID != after.ID && d.Slug == after.Slug {
+		if d.ID != after.ID && d.Slug == after.Slug {
 			result.Warning = "This slug belongs to another draft. Choose a unique slug."
 			return result, nil
 		}
@@ -221,7 +254,32 @@ func readChanges(ctx context.Context, db queryer, id int64) ([]change, error) {
 		}
 		changes = append(changes, c)
 	}
+	flagOverlappingChanges(changes)
 	return changes, rows.Err()
+}
+
+func flagOverlappingChanges(changes []change) {
+	for i := range changes {
+		a := &changes[i]
+		if !comparesTarget(*a) {
+			continue
+		}
+		for j := i + 1; j < len(changes); j++ {
+			b := &changes[j]
+			if !comparesTarget(*b) || a.After.Kind != b.After.Kind {
+				continue
+			}
+			sameTarget := a.After.Slug == b.After.Slug || (a.After.ID != 0 && a.After.ID == b.After.ID)
+			if sameTarget && !sameDraft(a.After, b.After) {
+				a.State, a.Warning = "conflict", overlapWarning
+				b.State, b.Warning = "conflict", overlapWarning
+			}
+		}
+	}
+}
+
+func comparesTarget(c change) bool {
+	return c.After.Kind != "" && (c.State == "new" || c.State == "update" || c.State == "conflict")
 }
 
 func writeChange(ctx context.Context, tx *sql.Tx, jobID, sourceID int64, c change) error {
@@ -240,6 +298,18 @@ func writeChange(ctx context.Context, tx *sql.Tx, jobID, sourceID int64, c chang
 	if err != nil {
 		return err
 	}
+	if c.State != "applied" && c.State != "rejected" {
+		var saved int
+		err := tx.QueryRowContext(ctx, `SELECT coalesce(sum(length(CAST(proposal AS BLOB)) +
+		  length(CAST(current_record AS BLOB)) + length(CAST(proposed_record AS BLOB))),0)
+		  FROM import_changes WHERE job_id=? AND id<>?`, jobID, c.ID).Scan(&saved)
+		if err != nil {
+			return err
+		}
+		if saved+len(candidate)+len(before)+len(after) > maxReviewBytes {
+			return errReviewBudget
+		}
+	}
 	if c.ID == 0 {
 		_, err = tx.ExecContext(ctx, `INSERT INTO import_changes(job_id,source_id,state,proposal,current_record,proposed_record,warning,evidence)
 		 VALUES(?,?,?,?,?,?,?,?)`, jobID, sourceID, c.State, string(candidate), string(before), string(after), c.Warning, c.Evidence)
@@ -254,28 +324,46 @@ func classifyOverlap(ctx context.Context, tx *sql.Tx, jobID int64, c *change) er
 	if c.State != "new" && c.State != "update" {
 		return nil
 	}
-	var payload string
-	err := tx.QueryRowContext(ctx, `SELECT proposed_record FROM import_changes
-	 WHERE job_id=? AND id<>? AND state IN ('new','update')
+	const sameTarget = `job_id=? AND id<>?
 	 AND json_extract(proposed_record,'$.Kind')=?
-	 AND (json_extract(proposed_record,'$.Slug')=? OR (?<>0 AND json_extract(proposed_record,'$.ID')=?))
-	 ORDER BY id LIMIT 1`, jobID, c.ID, c.After.Kind, c.After.Slug, c.After.ID, c.After.ID).Scan(&payload)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
+	 AND (json_extract(proposed_record,'$.Slug')=? OR (?<>0 AND json_extract(proposed_record,'$.ID')=?))`
+	args := []any{jobID, c.ID, c.After.Kind, c.After.Slug, c.After.ID, c.After.ID}
+	rows, err := tx.QueryContext(ctx, `SELECT state, proposed_record FROM import_changes
+	 WHERE state IN ('new','update','conflict') AND `+sameTarget, args...)
 	if err != nil {
 		return err
 	}
-	var other content.Record
-	if err := json.Unmarshal([]byte(payload), &other); err != nil {
+	var duplicate, conflict bool
+	for rows.Next() {
+		var state, payload string
+		if err := rows.Scan(&state, &payload); err != nil {
+			rows.Close()
+			return err
+		}
+		var other content.Record
+		if err := json.Unmarshal([]byte(payload), &other); err != nil {
+			rows.Close()
+			return err
+		}
+		if sameDraft(other, c.After) {
+			duplicate = duplicate || state == "new" || state == "update"
+		} else {
+			conflict = true
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
 		return err
 	}
-	if sameDraft(other, c.After) {
+	if conflict {
+		c.State = "conflict"
+		c.Warning = overlapWarning
+		return nil
+	}
+	if duplicate {
 		c.State = "duplicate"
 		c.Warning = "This job already contains the same change."
-	} else {
-		c.State = "conflict"
-		c.Warning = "Another proposal targets this draft. Reject one proposal or edit the target, then compare again."
 	}
 	return nil
 }
@@ -301,7 +389,7 @@ func (s *studio) saveProposal(w http.ResponseWriter, r *http.Request) {
 		s.notice(w, r, 400, "The title, summary or body is too long.")
 		return
 	}
-	resolver := matcher{store: s.store, cache: make(map[string][]content.Record)}
+	resolver := matcher{store: s.store, cache: make(map[string][]draftTarget)}
 	proposal, err := resolver.match(ctx, c, idValue(r.PostForm.Get("target")))
 	if err != nil {
 		s.notice(w, r, 500, "Could not compare the proposal.")
@@ -333,6 +421,10 @@ func (s *studio) saveProposal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := writeChange(ctx, tx, id, sourceID, proposal); err != nil {
+		if errors.Is(err, errReviewBudget) {
+			s.notice(w, r, http.StatusRequestEntityTooLarge, errReviewBudget.Error())
+			return
+		}
 		s.notice(w, r, 500, "Could not save the proposal.")
 		return
 	}

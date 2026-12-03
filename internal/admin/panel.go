@@ -85,6 +85,10 @@ func (p *Panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodPost {
 		limit := int64(3 << 20)
+		if login {
+			// Allow a maximally percent-encoded credential and the CSRF field.
+			limit = 8 << 10
+		}
 		multipart := strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
 		if multipart {
 			if r.URL.Path != "/admin/imports" && r.URL.Path != "/admin/media/upload" {

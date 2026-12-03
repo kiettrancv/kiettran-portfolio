@@ -4,10 +4,31 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"kiettran.site/portfolio/internal/database"
 )
+
+func TestValidateChecksAIWithoutCreatingData(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "untouched")
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("APP_BASE_URL", "https://example.invalid")
+	t.Setenv("DATA_DIR", data)
+	t.Setenv("AI_ENABLED", "true")
+	t.Setenv("AI_PROVIDER", "openai-compatible")
+	t.Setenv("AI_BASE_URL", "http://example.invalid")
+	if err := run(context.Background(), []string{"validate"}, nil); err == nil || !strings.Contains(err.Error(), "AI_BASE_URL") {
+		t.Fatalf("invalid AI configuration was not reported: %v", err)
+	}
+	t.Setenv("AI_ENABLED", "false")
+	if err := run(context.Background(), []string{"validate"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(data); !os.IsNotExist(err) {
+		t.Fatalf("preflight touched the data directory: %v", err)
+	}
+}
 
 func TestSnapshotVerifiesWithoutClobbering(t *testing.T) {
 	dir := t.TempDir()

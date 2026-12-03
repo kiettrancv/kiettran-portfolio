@@ -83,7 +83,16 @@ func (l *Library) Get(ctx context.Context, id string, public bool) (Asset, error
 	}
 	q := "SELECT " + columns + " FROM media_assets a WHERE a.id=?"
 	if public {
-		q += " AND a.public=1 AND EXISTS (SELECT 1 FROM record_media WHERE media_id=a.id AND scope='published')"
+		q += ` AND a.public=1 AND EXISTS (
+			SELECT 1 FROM record_media rm JOIN published_snapshots p ON p.record_id=rm.record_id
+			WHERE rm.media_id=a.id AND rm.scope='published' AND p.locale='en'
+			  AND (p.kind<>'resume' OR json_extract(p.payload,'$.Fields.current')='true')
+			  AND (p.kind<>'notes' OR EXISTS (
+			    SELECT 1 FROM published_snapshots settings WHERE settings.kind='settings'
+			    AND settings.locale='en' AND settings.slug='site'
+			    AND json_extract(settings.payload,'$.Fields.notes_enabled')='true'
+			  ))
+		)`
 	}
 	return read(l.DB.QueryRowContext(ctx, q, id))
 }
@@ -252,12 +261,24 @@ func (l *Library) Delete(ctx context.Context, id string) error {
 }
 
 func (l *Library) Serve(w http.ResponseWriter, r *http.Request, id string, public bool) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	a, err := l.Get(r.Context(), id, public)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	file, err := os.Open(filepath.Join(l.Dir, id))
+	root, err := os.OpenRoot(l.Dir)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	info, err := root.Lstat(a.ID)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != a.Size {
+		http.NotFound(w, r)
+		return
+	}
+	file, err := root.Open(a.ID)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -265,7 +286,6 @@ func (l *Library) Serve(w http.ResponseWriter, r *http.Request, id string, publi
 	defer file.Close()
 	w.Header().Set("Content-Type", a.MIME)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "private, no-store")
 	if public {
 		w.Header().Set("Cache-Control", "public, no-cache")
 		w.Header().Set("ETag", `"`+a.ID+`"`)

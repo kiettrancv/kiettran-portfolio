@@ -59,7 +59,7 @@ The mapper trims insignificant whitespace, uses case-insensitive name comparison
 
 An import job stores state and timestamps. A source row stores its display filename, private random storage key when retained, extraction outcome, and bounded extracted material while needed for review. Proposal rows retain editable fields, source evidence, intended target ID and draft version, and review status. Retention must remove extracted text as well as original files. A transactional apply verifies eligibility, reloads optimistic versions, writes through the content store, updates proposal and job states, and records an audit event. The apply operation is safe against duplicate submission because terminal jobs cannot apply twice.
 
-The database and originals are both sensitive. Use a dedicated private import subdirectory, random names, file permissions limited to the service account, and attachment-only access through authenticated handlers when downloads are offered. Temporary uploads are disposed after extraction. Keep only bounded metadata for discarded sources. Backups containing import material follow backup retention and access controls.
+The database and originals are both sensitive. Use a dedicated private import subdirectory, random names, file permissions limited to the service account, and attachment-only access through authenticated handlers when downloads are offered. Temporary uploads are disposed after extraction. With original retention off, the Studio still keeps bounded extracted text privately for review and history until source expiry or deletion. Backups containing import material follow backup retention and access controls.
 
 ## Resource policy
 
@@ -74,6 +74,7 @@ The database and originals are both sensitive. Use a dedicated private import su
 | Simultaneous extraction jobs | 1 under the current resource budget |
 | Structured proposals per source | 100 |
 | Structured proposals per job | 200 |
+| Serialized proposals and comparison snapshots per job | 12 MiB |
 | Job processing deadline | 30 seconds |
 | PDF pages and worker deadline | 100 pages, 12 seconds |
 | Raster dimensions | 4,096 × 4,096 pixels |
@@ -94,3 +95,5 @@ Each approved submission makes one request, capped by `AI_REQUEST_TIMEOUT`, `AI_
 - Delete a retained source and verify access is denied. Verify cancellation and interrupted-job recovery. Confirm request logs exclude source contents and any optional provider receives only the payload shown on its consent screen.
 
 The local Go 1.27.4 suite exercised TXT, Markdown, structured JSON, YAML, CSV and XLSX, DOCX extraction, a real PDF parser subprocess, ignored HTML scripts, PNG, JPEG and WebP validation, several malformed inputs, duplicate Docker proposals, private attachment removal and concurrent-edit rollback. Publication remained separate after applying a selected project draft. The provider adapter has controlled-response tests and requires an operator-supplied account for live use.
+
+See the [Phase 9 capability matrix](IMPORT_CAPABILITIES.md) for the independent browser results, parser boundaries and remediation.

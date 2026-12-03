@@ -94,4 +94,4 @@ rotate_backups() {
         if [[ ! ${months[$month]+present} ]] && ((${#months[@]} < monthly)); then months[$month]=1; keep=1; fi
         if ((keep == 0)); then rm -f -- "$archive" "$archive.sha256"; fi
     done
-)
+}

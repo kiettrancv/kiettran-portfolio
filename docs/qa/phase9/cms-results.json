@@ -1,0 +1,17 @@
+{
+  "browser": "158.0.4370.45",
+  "checks": [
+    "Desktop, tablet and mobile composition, theme, keyboard and motion",
+    "Owner session and compact CMS navigation",
+    "Edit profile and explicitly hide or reveal contact fields",
+    "Edit education and employment",
+    "Create, edit and publish a skill",
+    "Upload a screenshot and diagram, then preview and publish a linked project",
+    "Restore a project revision as draft without replacing the published snapshot",
+    "Reorder partially configured homepage sections and change navigation",
+    "Replace the current résumé PDF through the CMS",
+    "Archive confirmed content, revoke public assets and safely delete unused media",
+    "Persist content, ordering, media and archived revisions across a real server restart",
+    "Studio access with AI disabled and signed-out private routes"
+  ]
+}

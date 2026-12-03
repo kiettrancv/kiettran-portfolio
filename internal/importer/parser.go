@@ -320,6 +320,9 @@ func htmlSource(ctx context.Context, data []byte, _ bool) (extraction, error) {
 		case html.StartTagToken:
 			name, _ := z.TagName()
 			tag := string(name)
+			if skipped == "head" && tag == "body" {
+				skipped, depth = "", 0
+			}
 			if skipped == tag {
 				depth++
 			}
@@ -331,6 +334,13 @@ func htmlSource(ctx context.Context, data []byte, _ bool) (extraction, error) {
 				skipped = tag
 				depth = 1
 			case "p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "blockquote", "section", "article":
+				out.add("\n")
+			case "td", "th":
+				out.add("\t")
+			}
+		case html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			if skipped == "" && string(name) == "br" {
 				out.add("\n")
 			}
 		case html.EndTagToken:

@@ -82,6 +82,43 @@ func (s *Store) Public(ctx context.Context, kind string) ([]Record, error) {
 		ORDER BY position,record_id LIMIT 2000`, kind)
 }
 
+func (s *Store) PublicTop(ctx context.Context, kind string, featured bool, limit int) ([]Record, error) {
+	return s.list(ctx, `SELECT payload,version FROM published_snapshots WHERE kind=? AND locale='en'
+		AND (NOT ? OR json_extract(payload,'$.Featured')=1) ORDER BY position,record_id LIMIT ?`, kind, featured, limit)
+}
+
+func (s *Store) PublicByID(ctx context.Context, kind string, id int64) (Record, error) {
+	return scanned(s.DB.QueryRowContext(ctx, `SELECT payload,version FROM published_snapshots
+		WHERE kind=? AND locale='en' AND record_id=?`, kind, id))
+}
+
+func (s *Store) CurrentResume(ctx context.Context) (Record, error) {
+	return scanned(s.DB.QueryRowContext(ctx, `SELECT payload,version FROM published_snapshots
+		WHERE kind='resume' AND locale='en' AND json_extract(payload,'$.Fields.current')='true'
+		ORDER BY position,record_id LIMIT 1`))
+}
+
+// PublicIndex returns identifiers and titles without loading Markdown or media fields.
+func (s *Store) PublicIndex(ctx context.Context, kind string) ([]Record, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT record_id,kind,slug,json_extract(payload,'$.Title'),published
+		FROM published_snapshots WHERE kind=? AND locale='en' ORDER BY position,record_id LIMIT 2000`, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []Record
+	for rows.Next() {
+		var entry Record
+		var published int64
+		if err := rows.Scan(&entry.ID, &entry.Kind, &entry.Slug, &entry.Title, &published); err != nil {
+			return nil, err
+		}
+		entry.Updated = time.Unix(published, 0).UTC()
+		entries = append(entries, entry)
+	}
+	return entries, rows.Err()
+}
+
 func (s *Store) PublicOne(ctx context.Context, kind, slug string) (Record, error) {
 	return scanned(s.DB.QueryRowContext(ctx, `SELECT payload,version FROM published_snapshots WHERE kind=? AND locale='en' AND slug=?`, kind, slug))
 }

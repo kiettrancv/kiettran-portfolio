@@ -381,7 +381,7 @@ p + p { margin-top: .75rem; }
   grid-template-columns: minmax(0, 1fr);
   gap: 2rem clamp(.8rem, 2vw, 1.45rem);
 }
-.project-card { min-width: 0; }
+.project-card { min-width: 0; position: relative; }
 .project-cover, .case-illustration {
   display: grid;
   place-items: center;
@@ -402,6 +402,9 @@ p + p { margin-top: .75rem; }
 .project-copy h3 { margin-block: .35rem .3rem; font-size: clamp(1.21rem, 2.4vw, 1.72rem); letter-spacing: -.045em; line-height: 1.18; }
 .project-copy h3 a, .summary-row h3 a, .listing-entry h2 a { text-decoration: none; }
 .project-copy h3 a:hover, .summary-row h3 a:hover, .listing-entry h2 a:hover { text-decoration: underline; }
+.project-copy h3 a::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: .42rem; }
+.project-copy h3 a:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: .25rem; }
+.project-copy .link-row a { position: relative; z-index: 2; }
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -437,6 +440,16 @@ p + p { margin-top: .75rem; }
   .work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .work-grid-single { grid-template-columns: minmax(0, 1fr); }
   .work-grid-single .project-cover { aspect-ratio: 21/9; }
+}
+@media (min-width: 42rem) and (max-width: 65.99rem) {
+  .section:not(.section-stacked) .work-grid-three .project-card:first-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(.8rem, 2vw, 1.45rem);
+    align-items: center;
+  }
+  .section:not(.section-stacked) .work-grid-three .project-card:first-child .project-copy { padding-top: 0; }
 }
 @media (min-width: 60rem) {
   .section-stacked .work-grid { grid-template-columns: minmax(0, 1fr); }

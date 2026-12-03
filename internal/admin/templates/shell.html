@@ -7,15 +7,17 @@
 <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyEnabled":false}'>
 <title>{{.Title}} · Portfolio CMS</title>
 <link rel="stylesheet" href="/cms-assets/admin.css">
-<script src="/cms-assets/htmx-2.0.11.min.js" defer></script>
 <script src="/cms-assets/admin.js" defer></script>
 </head>
 <body class="{{if .Login}}signin{{else}}workspace{{end}}">
 <a class="skip" href="#main">Skip to content</a>
 {{if .Login}}<main id="main" class="signin-panel">{{.Body}}</main>{{else}}
 <aside class="sidebar">
+<div class="sidebar-heading">
 <a class="wordmark" href="/admin/dashboard"><span class="mark" aria-hidden="true">KT</span><span>Portfolio CMS<small>Owner workspace</small></span></a>
-<nav aria-label="CMS modules">
+<button class="sidebar-toggle" type="button" aria-controls="cms-modules" aria-expanded="true" hidden>Modules</button>
+</div>
+<nav id="cms-modules" aria-label="CMS modules">
 <div class="nav-group"><p>Workspace</p>
 <a href="/admin/dashboard" {{if eq .Active "dashboard"}}aria-current="page"{{end}}>Dashboard</a>
 <a href="/admin/imports" {{if eq .Active "imports"}}aria-current="page"{{end}}>Import Studio</a>

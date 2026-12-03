@@ -1,6 +1,16 @@
 # Progress
 
-## Release candidate · December 3, 2026
+## Phase 9 · December 3, 2026
+
+- Captured the prior implementation as a local baseline commit and performed the independent source, browser and operations audit. The currently configured Git author was used for local commits.
+- Fixed public template failure, media visibility, import conflict and extraction behavior, homepage over-hydration and ordering, mobile navigation, backup shell syntax, archive bounds and deployment configuration preflight.
+- Passed the complete Go and race suites, vet, module verification, source vulnerability scan, browser CMS workflow and restart, all nine import formats, accessibility checks, Compose rendering, Bash syntax and retention checks, and an isolated native backup and restore.
+- Started the loopback demo on port 18181 with synthetic data. The owner must initialize access separately using the stdin procedure in the release report.
+- Decision **CONDITIONAL GO for isolated staging**. Docker Desktop's Linux backend reported that Virtual Machine Platform is disabled. Actual container measurements, registry permissions, TLS and reverse-proxy checks remain open.
+
+[Audit](docs/AUDIT.md) · [Screenshots](docs/qa/phase9/README.md) · [Import matrix](docs/IMPORT_CAPABILITIES.md) · [Performance](docs/PERFORMANCE.md) · [Staging checklist](docs/STAGING.md)
+
+## Phase 8 release candidate baseline · December 3, 2026
 
 | Phase | Status |
 |---|---|
@@ -14,11 +24,11 @@
 | 7. Quality assurance | Go tests, race detection, vet, dependency integrity, govulncheck, real browser workflows, axe checks and Lighthouse passed locally. The [performance report](docs/PERFORMANCE.md) contains measured RAM, CPU, latency and page metrics. |
 | 8. Release preparation | Local release handoff and [deployment steps](docs/DEPLOYMENT.md) are ready. Container verification and protected deployment remain staging gates. |
 
-## Verification and remaining work
+## Earlier verification and remaining work
 
 - Docker CLI 29.9.2 and Compose 5.6.1 are installed. Docker Desktop’s Linux engine did not expose its API. Container runtime limits, image size and the actual GitLab and VPS rollout remain unverified.
 - The owner must review the personal drafts, confirm availability and contact settings, and upload the intended public résumé and any approved supporting assets.
-- The checkout has no configured Git author identity. Local phase commits are pending.
+- Git author identity was missing at the time of the Phase 8 handoff. Phase 9 verified the configuration and captured the baseline and audit work locally.
 - Optional TOTP, OCR, legacy binary Office formats and a contact form are deferred. See the [release report](docs/RELEASE.md) for the complete handoff.
 
 ## Continue on staging
