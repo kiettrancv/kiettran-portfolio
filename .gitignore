@@ -1,0 +1,17 @@
+/.work/
+/data/
+/backups/
+/.release/
+.docker-auth/
+/.env
+/.env.*
+!/.env.example
+/*.exe
+/portfolio
+/portfolio-cli
+/portfolio-archive
+*.db
+*.db-shm
+*.db-wal
+*.test
+node_modules/

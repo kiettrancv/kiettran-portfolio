@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule the KietTran portfolio backup
+
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,118 @@
+{{define "layout"}}<!doctype html>
+<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}} data-default-theme="{{.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Description}}">
+{{if or .Preview (eq .View "missing")}}<meta name="robots" content="noindex, nofollow">
+{{else}}
+<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:type" content="{{if eq .View "article"}}article{{else}}website{{end}}">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:url" content="{{.Canonical}}">
+<meta property="og:image" content="{{.SocialImage}}">
+<meta name="twitter:card" content="summary_large_image">
+{{end}}
+<script src="{{.AssetRoot}}theme.js"></script>
+<link rel="stylesheet" href="{{.AssetRoot}}site.css">
+{{if .HasCode}}<link rel="stylesheet" href="{{.AssetRoot}}prism.css">
+<script src="{{.AssetRoot}}prism.min.js" defer></script>{{end}}
+<link rel="icon" type="image/svg+xml" href="{{.AssetRoot}}brand.svg">
+</head>
+<body{{if .Accent}} data-accent="{{.Accent}}"{{end}}>
+<a class="skip-link" href="#content">Skip to content</a>
+{{if .Preview}}<div class="preview-banner"><span>Draft preview</span><a href="/admin">Return to administration</a></div>{{end}}
+<header class="topbar">
+<div class="shell topbar-inner">
+  <a class="brand" href="/" aria-label="{{.Brand}} home">
+    {{template "brand-icon"}} <span>{{.Brand}}</span>
+  </a>
+  {{if .Header}}
+  <nav class="desktop-navigation" aria-label="Main">
+    {{range .Header}}<a href="{{.URL}}"{{if eq .URL $.Path}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  </nav>
+  {{end}}
+  <div class="topbar-controls">
+    <button class="theme-control" type="button" data-theme-toggle hidden aria-label="Theme">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M22 12h-2M4 12H2m17.1-7.1-1.4 1.4M6.3 17.7l-1.4 1.4m14.2 0-1.4-1.4M6.3 6.3 4.9 4.9"/>
+      </svg>
+    </button>
+    {{if .Header}}
+    <details class="mobile-navigation">
+      <summary>Menu</summary>
+      <nav aria-label="Main">
+        {{range .Header}}<a href="{{.URL}}"{{if eq .URL $.Path}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+    </details>
+    {{end}}
+  </div>
+</div>
+</header>
+
+<main id="content" tabindex="-1">
+{{if eq .View "home"}}{{template "home" .}}
+{{else if eq .View "article"}}{{template "article" .}}
+{{else if eq .View "projects"}}{{template "projects" .}}
+{{else if eq .View "skills"}}{{template "skills" .}}
+{{else if eq .View "resume"}}{{template "resume" .}}
+{{else if eq .View "list"}}{{template "listing" .}}
+{{else}}{{template "simple" .}}{{end}}
+</main>
+
+<footer class="site-footer">
+<div class="shell footer-wrap">
+  <a class="brand" href="/">{{template "brand-icon"}} <span>{{.Brand}}</span></a>
+  <nav aria-label="Footer" class="footer-links">
+    {{range .Footer}}<a href="{{.URL}}">{{.Label}}</a>{{end}}
+    <a href="/privacy">Privacy</a>
+  </nav>
+  {{if .Social}}<div class="link-row" aria-label="Social links">{{range .Social}}<a href="{{.URL}}" rel="me">{{.Label}}</a>{{end}}</div>{{end}}
+  {{if .FooterNote}}<p class="footer-note">{{.FooterNote}}</p>{{end}}
+  <p class="copyright">{{if .Copyright}}{{.Copyright}}{{else}}© {{.Year}} {{.Brand}}{{end}}</p>
+</div>
+</footer>
+<script src="{{.AssetRoot}}site.js" defer></script>
+</body>
+</html>{{end}}
+
+{{define "brand-icon"}}
+<svg class="brand-icon" aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
+  <rect width="28" height="28" rx="6" fill="currentColor"/>
+  <path d="M7.5 7.5v13m1-6.5 7-6m-4.6 4.2 5.8 8.3m1.7-13h3.1m-2.3 0v13" stroke="var(--color-on-accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{{end}}
+
+{{define "intro"}}
+<header class="page-intro">
+  <h1>{{.H1}}</h1>
+  {{if .Intro}}<p class="lead">{{.Intro}}</p>{{end}}
+</header>
+{{end}}
+
+{{define "asset-image"}}
+<img src="{{.URL}}" alt="{{.Alt}}"{{if .Width}} width="{{.Width}}" height="{{.Height}}"{{end}} loading="lazy" decoding="async">
+{{end}}
+
+{{define "body-md"}}
+{{if .}}<div class="prose">{{markdown .}}</div>{{end}}
+{{end}}
+
+{{define "link-row"}}
+{{if .}}<div class="link-row">{{range .}}<a href="{{.URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+{{end}}
+
+{{define "facts"}}
+{{if .}}<dl class="facts">{{range .}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+{{end}}
+
+{{define "details"}}
+{{range .}}<section class="detail-block"><h2>{{.Label}}</h2>{{template "body-md" .Value}}</section>{{end}}
+{{end}}
+
+{{define "tags"}}
+{{with csv .}}<ul class="tags" aria-label="Technologies">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+{{end}}

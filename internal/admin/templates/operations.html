@@ -1,0 +1,82 @@
+{{define "dashboard"}}
+<div class="stats">
+<a href="/admin/projects?state=published"><strong>{{.Published}}</strong><span>Published projects</span></a>
+<a href="/admin/projects?state=draft"><strong>{{.Drafts}}</strong><span>Project drafts needing review</span></a>
+<a href="/admin/skills"><strong>{{.Skills}}</strong><span>Skills</span></a>
+<a href="/admin/certifications"><strong>{{.Certifications}}</strong><span>Certifications and training</span></a>
+</div>
+<div class="dashboard-grid">
+<section class="panel">
+<h2>Recent content</h2>
+{{if .Recent}}<div class="record-links">{{range .Recent}}<a href="{{.URL}}"><span>{{.Title}} <small>{{.Kind}}</small></span><time>{{day .Updated}}</time></a>{{end}}</div>{{else}}<p>Content updates will appear here.</p>{{end}}
+</section>
+<section class="panel">
+<h2>Quick actions</h2>
+<div class="stack-links"><a class="button primary" href="/admin/new/projects">Create project</a><a href="/admin/imports">Open Import Studio</a><a href="/admin/media">Manage media</a></div>
+<dl class="totals"><div><dt>Imports</dt><dd>{{.Imports}}</dd></div><div><dt>Backup archives</dt><dd>{{.Backups}}</dd></div></dl>
+</section>
+</div>
+<section class="panel activity"><h2>Recent imports</h2>
+{{if .RecentImports}}<div class="record-links">{{range .RecentImports}}<a href="/admin/imports/{{.ID}}"><span>Import {{.ID}} <small>{{.Mode}} · {{.Status}}</small></span><time>{{day .Updated}}</time></a>{{end}}</div>{{else}}<p>Imported documents will appear here.</p>{{end}}
+</section>
+<section class="panel activity"><h2>Recent activity</h2>{{template "events" .Events}}</section>
+{{end}}
+
+{{define "media"}}
+<div class="dashboard-grid">
+<section class="panel">
+<h2>Upload a file</h2>
+<form method="post" action="/admin/media/upload" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Display title <input name="title" maxlength="200"></label>
+<label>File <input type="file" name="file" accept="image/png,image/jpeg,image/webp,application/pdf" required></label>
+<p>New files are private until approved. Public files also require a published reference.</p>
+<button class="button primary">Upload</button>
+</form>
+</section>
+<section class="panel"><h2>Find files</h2>
+<form method="get" class="filter"><label>Search <input type="search" name="q" value="{{.Query}}"></label>
+<label>Type <select name="type"><option value="">All files</option><option value="image" {{if eq .Filter "image"}}selected{{end}}>Images</option><option value="pdf" {{if eq .Filter "pdf"}}selected{{end}}>PDF</option></select></label>
+<button class="button secondary">Filter</button></form>
+</section>
+</div>
+<div class="media-grid">
+{{$csrf := .CSRF}}{{range .Assets}}<article class="panel asset">
+{{if ne .MIME "application/pdf"}}<a href="/admin/media/{{.ID}}/file"><img loading="lazy" src="/admin/media/{{.ID}}/file" alt="{{.Alt}}"></a>
+{{else}}<a class="pdf-link" href="/admin/media/{{.ID}}/file">Download PDF</a>{{end}}
+<h2>{{.Title}}</h2>
+<p>{{size .Size}} · {{.Uses}} reference{{if ne .Uses 1}}s{{end}} · {{if .Public}}Approved{{else}}Private{{end}}</p>
+<form action="/admin/media/{{.ID}}/update" method="post">
+<input type="hidden" name="csrf" value="{{$csrf}}">
+<label>Title <input name="title" required value="{{.Title}}" maxlength="200"></label>
+<label>Alternative text <input name="alt" value="{{.Alt}}" maxlength="500"></label>
+<label>Caption <input name="caption" value="{{.Caption}}" maxlength="800"></label>
+<label class="checkbox"><input type="checkbox" name="public" value="1" {{if .Public}}checked{{end}}> Allow use in published content</label>
+<button class="button secondary">Save file details</button>
+{{if eq .Uses 0}}<details class="archive"><summary>Delete file</summary><label class="checkbox"><input type="checkbox" name="confirm" value="yes"> Permanently delete this file</label><button class="button danger" name="action" value="delete">Delete</button></details>{{end}}
+</form>
+</article>{{else}}<p>No files match these filters.</p>{{end}}
+</div>
+{{end}}
+
+{{define "events"}}
+{{if .}}<ul class="events">{{range .}}<li><code>{{.Action}}</code><span>{{.Target}}</span><time>{{day .Created}}</time></li>{{end}}</ul>
+{{else}}<p>No events recorded.</p>{{end}}
+{{end}}
+
+{{define "security"}}
+<div class="dashboard-grid"><section class="panel">
+<h2>Sessions</h2>
+<p>End every current admin session, including this browser.</p>
+<form action="/admin/security/revoke" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary">Revoke sessions</button></form>
+</section><section class="panel"><h2>Password recovery</h2><p>Use the owner command on the server to set a new password and revoke active sessions.</p></section></div>
+<section class="panel activity"><h2>Audit log</h2>{{template "events" .Events}}</section>
+{{end}}
+
+{{define "backups"}}
+<section class="panel"><h2>Local archives</h2>
+{{if .}}<ul>{{range .}}<li><code>{{.}}</code></li>{{end}}</ul>
+{{else}}<p>No backup archives are visible in the configured backup directory.</p>{{end}}
+<p>Use the deployment backup and restore scripts from the host.</p>
+</section>
+{{end}}

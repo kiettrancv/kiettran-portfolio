@@ -1,0 +1,131 @@
+{{define "records"}}
+<div class="toolbar">
+<form method="get" class="filter">
+<label>Search <input type="search" name="q" value="{{.Query}}" placeholder="Title or slug"></label>
+<label>Status <select name="state">
+<option value="active" {{if eq .Filter "active"}}selected{{end}}>Active</option>
+<option value="draft" {{if eq .Filter "draft"}}selected{{end}}>Drafts</option>
+<option value="published" {{if eq .Filter "published"}}selected{{end}}>Published</option>
+<option value="archived" {{if eq .Filter "archived"}}selected{{end}}>Archived</option>
+<option value="all" {{if eq .Filter "all"}}selected{{end}}>All records</option>
+</select></label>
+<label>Sort <select name="sort">
+<option value="position">Display order</option>
+<option value="title" {{if eq .Sort "title"}}selected{{end}}>Title</option>
+<option value="updated" {{if eq .Sort "updated"}}selected{{end}}>Last updated</option>
+</select></label>
+<button class="button secondary" type="submit">Filter</button>
+</form>
+<a class="button primary" href="/admin/new/{{.Kind.Key}}">New record</a>
+</div>
+<section class="panel panel-table">
+{{if .Records}}
+<form method="post" action="/admin/bulk/{{.Kind.Key}}/publication">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="table-scroll"><table><thead><tr><th scope="col">Select</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Order</th><th scope="col">Updated</th></tr></thead><tbody>
+{{range .Records}}<tr>
+<td>{{if not .Archived}}<input type="checkbox" name="selection" value="{{.ID}}:{{.Version}}" aria-label="Select {{.Title}}">{{end}}</td>
+<th scope="row"><a href="/admin/edit/{{.Kind}}/{{.ID}}">{{.Title}}</a><small>{{.Slug}}</small></th>
+<td>{{if .Archived}}Archived{{else if and .Published (eq .PublishedVersion .Version)}}Published{{else if .Published}}Draft changes{{else}}Draft{{end}}</td><td>{{.Position}}</td><td>{{day .Updated}}</td>
+</tr>{{end}}
+</tbody></table></div>
+<div class="actions bulk-actions"><button class="button secondary" name="action" value="publish">Publish selected</button><button class="button secondary" name="action" value="unpublish">Unpublish selected</button></div>
+</form>
+{{else}}<div class="empty"><h2>No matching records</h2><p>Create a record or change the filters.</p></div>{{end}}
+</section>
+{{end}}
+
+{{define "editor"}}
+<a class="back" href="/admin/{{.Kind.Key}}">All {{.Kind.Label}}</a>
+{{with .Error}}<p class="notice error" role="alert">{{.}}</p>{{end}}
+{{$record := .Record}}
+{{if .Record.Archived}}
+<section class="panel"><p>This record is archived.</p><a href="/admin/revisions?record={{.Record.ID}}">Review earlier versions</a></section>
+{{else}}
+<div class="editor-layout">
+<form class="editor-form panel" action="/admin/{{.Kind.Key}}/save" method="post" data-watch-changes>
+<input type="hidden" id="editor-csrf" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="id" value="{{.Record.ID}}">
+<input type="hidden" name="version" value="{{.Record.Version}}">
+<label for="title">Title</label><input id="title" name="title" value="{{.Record.Title}}" maxlength="160" required>
+<div class="field-grid">
+<label>Slug<input name="slug" value="{{.Record.Slug}}" maxlength="88" placeholder="Generated from title if empty"></label>
+<label>Language<input name="locale" value="{{.Record.Locale}}" maxlength="8" required></label>
+<label>Display order<input name="position" type="number" min="0" max="100000" value="{{.Record.Position}}" required></label>
+</div>
+<label for="summary">Summary</label><textarea id="summary" name="summary" rows="3" maxlength="2400">{{.Record.Summary}}</textarea>
+<label for="body">Content in Markdown</label>
+<textarea id="body" name="body" rows="9" maxlength="96000" hx-post="/admin/markdown-preview" hx-trigger="input changed delay:350ms" hx-include="#editor-csrf" hx-target="#markdown-preview">{{.Record.Body}}</textarea>
+{{if .Fields}}<details open class="field-group"><summary>{{.Kind.Label}} details</summary>
+<div class="field-grid">{{range .Fields}}
+<label class="{{if eq .Type "markdown"}}full{{end}}">
+<span>{{.Label}}</span>
+{{if eq .Type "markdown"}}
+<textarea name="field.{{.Key}}" rows="4" maxlength="32000">{{.Value}}</textarea>
+{{else if or .Options (eq .Type "pdf" "image" "images" "skill-categories" "skills" "projects" "experience" "certifications")}}
+<select name="field.{{.Key}}" {{if eq .Type "images" "skills" "projects" "experience" "certifications"}}multiple size="4"{{end}}>
+{{if not (eq .Type "images" "skills" "projects" "experience" "certifications")}}<option value="">—</option>{{end}}
+{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+</select>
+{{if and (not .Options) (eq .Type "pdf" "image" "images")}}<small>Upload files in Media first.</small>{{end}}
+{{else}}
+<input name="field.{{.Key}}" {{if eq .Type "email" "url"}}type="{{.Type}}"{{end}} value="{{.Value}}" maxlength="1800" {{if eq .Type "date"}}placeholder="YYYY, YYYY-MM or YYYY-MM-DD"{{end}}>
+{{end}}
+</label>
+{{end}}</div>
+</details>{{end}}
+<div class="check-row">
+<label><input type="checkbox" name="enabled" value="1" {{if .Record.Enabled}}checked{{end}}> Show when published</label>
+<label><input type="checkbox" name="featured" value="1" {{if .Record.Featured}}checked{{end}}> Featured</label>
+</div>
+<div class="actions"><button type="submit" class="button primary">Save draft</button></div>
+</form>
+<aside class="editor-aside">
+<section class="panel">
+<h2>Publication</h2>
+{{if .Record.ID}}
+<p>{{if and .Record.Published (eq .Record.PublishedVersion .Record.Version)}}This version is live.{{else if .Record.Published}}An earlier version is live.{{else}}This record is a draft.{{end}}</p>
+<div class="stack-links"><a href="/admin/preview/{{.Record.ID}}">Preview draft</a><a href="/admin/revisions?record={{.Record.ID}}">Revision history</a></div>
+<form method="post" action="/admin/record-action/{{.Record.Kind}}/{{.Record.ID}}">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="version" value="{{.Record.Version}}">
+<div class="actions">
+<button class="button primary" name="action" value="publish">Publish saved draft</button>
+{{if .Record.Published}}<button class="button secondary" name="action" value="unpublish">Unpublish</button>{{end}}
+<button class="button secondary" name="action" value="duplicate">Duplicate</button>
+</div>
+<details class="archive">
+<summary>Archive record</summary>
+<label class="checkbox"><input type="checkbox" name="confirm" value="yes"> Archive and remove from public view</label>
+<button type="submit" class="button danger" name="action" value="archive">Archive</button>
+</details>
+</form>
+{{else}}<p>Save a draft to preview and publish it.</p>{{end}}
+</section>
+<section class="panel"><h2>Markdown preview</h2>
+<div id="markdown-preview" class="prose" aria-live="polite">{{.BodyPreview}}</div></section>
+</aside>
+</div>
+{{end}}
+{{end}}
+
+{{define "revisions"}}
+<section class="panel panel-table">
+{{if .}}
+<div class="table-scroll"><table><thead><tr><th scope="col">Record</th><th scope="col">Version</th><th scope="col">Action</th><th scope="col">Date</th></tr></thead>
+<tbody>{{range .}}<tr><th scope="row"><a href="/admin/revisions/{{.ID}}">{{.Title}}</a><small>{{.Kind}}</small></th><td>{{.Version}}</td><td>{{.Reason}}</td><td>{{day .Created}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<div class="empty"><h2>No revisions yet</h2><p>Saved changes appear here once a version is retained.</p></div>{{end}}
+</section>
+{{end}}
+
+{{define "revision"}}
+<section class="panel">
+<h2>{{.Record.Title}}</h2>
+<p>Version {{.Record.Version}} · {{day .Record.Updated}}</p>
+<p>{{.Record.Summary}}</p>
+<div class="prose">{{.Body}}</div>
+<form method="post" action="/admin/revisions/{{.ID}}/restore">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="version" value="{{.Current.Version}}">
+<button class="button primary">Restore as draft</button>
+</form>
+</section>
+{{end}}

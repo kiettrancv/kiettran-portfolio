@@ -1,0 +1,47 @@
+pre > code .token.comment,
+pre > code .token.prolog { color: #526461; }
+
+pre > code .token.string,
+pre > code .token.attr-value { color: #185d3a; }
+
+pre > code .token.keyword,
+pre > code .token.atrule,
+pre > code .token.boolean { color: #784478; }
+
+pre > code .token.number,
+pre > code .token.function,
+pre > code .token.class-name { color: #884326; }
+
+pre > code .token.property,
+pre > code .token.parameter,
+pre > code .token.variable { color: #255e83; }
+
+:root[data-theme="dark"] pre > code .token.comment,
+:root[data-theme="dark"] pre > code .token.prolog { color: #adbdba; }
+:root[data-theme="dark"] pre > code .token.string,
+:root[data-theme="dark"] pre > code .token.attr-value { color: #a4d4ae; }
+:root[data-theme="dark"] pre > code .token.keyword,
+:root[data-theme="dark"] pre > code .token.atrule,
+:root[data-theme="dark"] pre > code .token.boolean { color: #e4b8e4; }
+:root[data-theme="dark"] pre > code .token.number,
+:root[data-theme="dark"] pre > code .token.function,
+:root[data-theme="dark"] pre > code .token.class-name { color: #edba9f; }
+:root[data-theme="dark"] pre > code .token.property,
+:root[data-theme="dark"] pre > code .token.parameter,
+:root[data-theme="dark"] pre > code .token.variable { color: #a9cfe8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) pre > code .token.comment,
+  :root:not([data-theme="light"]) pre > code .token.prolog { color: #adbdba; }
+  :root:not([data-theme="light"]) pre > code .token.string,
+  :root:not([data-theme="light"]) pre > code .token.attr-value { color: #a4d4ae; }
+  :root:not([data-theme="light"]) pre > code .token.keyword,
+  :root:not([data-theme="light"]) pre > code .token.atrule,
+  :root:not([data-theme="light"]) pre > code .token.boolean { color: #e4b8e4; }
+  :root:not([data-theme="light"]) pre > code .token.number,
+  :root:not([data-theme="light"]) pre > code .token.function,
+  :root:not([data-theme="light"]) pre > code .token.class-name { color: #edba9f; }
+  :root:not([data-theme="light"]) pre > code .token.property,
+  :root:not([data-theme="light"]) pre > code .token.parameter,
+  :root:not([data-theme="light"]) pre > code .token.variable { color: #a9cfe8; }
+}

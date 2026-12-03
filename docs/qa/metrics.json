@@ -1,0 +1,41 @@
+{
+  "conditions": {
+    "date": "2026-12-03T07:30:35.667Z",
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "reportedLogicalCPUs": 24,
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+    "page": "synthetic fixture homepage",
+    "cpuSampling": "Windows Get-Process cumulative CPU, working set"
+  },
+  "idleRssBytes": 20193280,
+  "workload": {
+    "count": 240,
+    "concurrency": 4,
+    "p50Ms": 1.6345000000001164,
+    "p95Ms": 4.495100000000093,
+    "elapsedMs": 132.76630000000023,
+    "cpuCorePercent": 364.8327926589798,
+    "rssAfterBytes": 32096256,
+    "lifetimePeakBytes": 32096256
+  },
+  "importSample": {
+    "sourceBytes": 1008000,
+    "elapsedMs": 21.073899999999412,
+    "cpuMs": 46.875,
+    "rssAfterBytes": 76439552,
+    "lifetimePeakBytesIncludingLogin": 76439552
+  },
+  "lighthouse": {
+    "performance": 1,
+    "accessibility": 1,
+    "best-practices": 1,
+    "seo": 1
+  },
+  "lcpMs": 1656.0778,
+  "cls": 0.0022359164292955853,
+  "totalBlockingMs": 0,
+  "pageTransferBytes": 158138,
+  "jsGzipBytes": 752
+}

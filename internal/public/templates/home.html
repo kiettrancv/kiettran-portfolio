@@ -1,0 +1,129 @@
+{{define "home"}}
+{{if not .HasHero}}<h1 class="visually-hidden">{{.H1}}</h1>{{end}}
+{{range .Sections}}
+  {{if eq .Key "hero"}}
+  <section class="hero shell hero-{{.Layout}}"{{if $.Profile.ID}} itemscope itemtype="https://schema.org/Person"{{end}}>
+    <div class="hero-copy">
+      {{if $.Profile.Fields.role}}<p class="meta hero-role" itemprop="jobTitle">{{$.Profile.Fields.role}}</p>{{end}}
+      <h1{{if $.Profile.ID}} itemprop="name"{{end}}>{{$.H1}}</h1>
+      <p class="lead">{{$.Intro}}</p>
+      {{if .Description}}<p>{{.Description}}</p>{{end}}
+      {{template "body-md" .Body}}
+      <div class="hero-actions">
+        <a class="button button-primary" href="{{.Primary.URL}}">{{.Primary.Label}}</a>
+        <a class="button button-outline" href="{{.Secondary.URL}}">{{.Secondary.Label}}</a>
+      </div>
+      {{if or $.Profile.Fields.location $.Profile.Fields.availability $.Social}}
+      <div class="hero-meta">
+        {{if $.Profile.Fields.location}}
+        <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M19 9c0 5.2-7 11-7 11s-7-5.8-7-11a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2.5"/></svg><span>{{$.Profile.Fields.location}}</span></span>
+        {{end}}
+        {{if $.Profile.Fields.availability}}<span class="available">{{$.Profile.Fields.availability}}</span>{{end}}
+        {{range $.Social}}<a href="{{.URL}}" itemprop="sameAs" rel="me">{{.Label}}</a>{{end}}
+      </div>{{end}}
+    </div>
+    <figure class="hero-figure">
+    {{if $.ProfileImage.URL}}
+      <img class="hero-portrait" src="{{$.ProfileImage.URL}}" alt="{{$.ProfileImage.Alt}}" width="{{$.ProfileImage.Width}}" height="{{$.ProfileImage.Height}}" fetchpriority="high" itemprop="image">
+      {{if $.ProfileImage.Caption}}<figcaption>{{$.ProfileImage.Caption}}</figcaption>{{end}}
+    {{else}}
+      <img class="hero-rack" src="{{$.AssetRoot}}rack-850.webp" srcset="{{$.AssetRoot}}rack-440.webp 440w, {{$.AssetRoot}}rack-850.webp 850w" sizes="(min-width: 960px) 42vw, (min-width: 640px) 570px, calc(100vw - 2.5rem)" alt="Illustrated rack-mounted servers and Ethernet cabling" width="850" height="850" fetchpriority="high">
+      <figcaption>Server rack illustration</figcaption>
+    {{end}}
+    </figure>
+  </section>
+  {{else if eq .Key "work"}}
+  <section class="shell section section-work section-{{.Layout}}" id="work">
+    <header class="section-head"><div><h2>{{.Title}}</h2>{{if .Description}}<p>{{.Description}}</p>{{end}}</div><a class="quiet-link" href="{{.Primary.URL}}">{{.Primary.Label}}</a></header>
+    {{template "body-md" .Body}}
+    {{if $.Projects}}
+    <div class="work-grid{{if eq (len $.Projects) 1}} work-grid-single{{else if eq (len $.Projects) 3}} work-grid-three{{end}}">
+    {{range $.Projects}}{{template "project-card" .}}{{end}}
+    </div>
+    {{else}}<p class="empty-state">Published case studies will appear here.</p>{{end}}
+    {{if and .Secondary.Label .Secondary.URL}}<a class="quiet-link" href="{{.Secondary.URL}}">{{.Secondary.Label}}</a>{{end}}
+  </section>
+  {{else if eq .Key "experience"}}
+  <section class="shell section section-{{.Layout}}" id="experience">
+    <header class="section-head"><div><h2>{{.Title}}</h2>{{if .Description}}<p>{{.Description}}</p>{{end}}</div><a class="quiet-link" href="{{.Primary.URL}}">{{.Primary.Label}}</a></header>
+    {{template "body-md" .Body}}
+    {{if $.Experience}}
+    <div class="ruled-list">{{range $.Experience}}<article class="summary-row">
+      <p class="meta">{{.Fields.company}}</p>
+      <div><h3><a href="{{.URL}}">{{.Title}}</a></h3>{{if .Summary}}<p>{{.Summary}}</p>{{end}}</div>
+    </article>{{end}}</div>
+    {{else}}<p class="empty-state">Published roles will appear here.</p>{{end}}
+    {{if and .Secondary.Label .Secondary.URL}}<a class="quiet-link" href="{{.Secondary.URL}}">{{.Secondary.Label}}</a>{{end}}
+  </section>
+  {{else if eq .Key "skills"}}
+  <section class="shell section section-{{.Layout}}" id="skills">
+    <header class="section-head"><div><h2>{{.Title}}</h2>{{if .Description}}<p>{{.Description}}</p>{{end}}</div><a class="quiet-link" href="{{.Primary.URL}}">{{.Primary.Label}}</a></header>
+    {{template "body-md" .Body}}
+    {{if $.Items}}
+    <ul class="skill-strip">{{range $.Items}}<li><a href="{{.URL}}">{{.Title}}</a>{{if .Fields.context}}<span>{{.Fields.context}}</span>{{end}}</li>{{end}}</ul>
+    {{else}}<p class="empty-state">Published skills will appear here.</p>{{end}}
+    {{if and .Secondary.Label .Secondary.URL}}<a class="quiet-link" href="{{.Secondary.URL}}">{{.Secondary.Label}}</a>{{end}}
+  </section>
+  {{else if eq .Key "contact"}}
+  <section class="contact-panel shell" id="contact">
+    <div class="contact-inner contact-{{.Layout}}">
+      <div><h2>{{.Title}}</h2>{{if .Description}}<p>{{.Description}}</p>{{end}}{{template "body-md" .Body}}</div>
+      <div class="contact-links">{{range $.Contacts}}<a class="button button-inverse" href="{{contactURL .URL}}">{{.Label}}</a>{{end}}<a class="button button-inverse" href="{{.Primary.URL}}">{{.Primary.Label}}</a>{{if and .Secondary.Label .Secondary.URL}}<a class="button button-inverse" href="{{.Secondary.URL}}">{{.Secondary.Label}}</a>{{end}}</div>
+    </div>
+  </section>
+  {{end}}
+{{end}}
+{{end}}
+
+{{define "project-card"}}
+<article class="project-card">
+  <div class="project-cover tone-{{.Tone}}">
+    {{if .Media.URL}}{{template "asset-image" .Media}}
+    {{else}}{{template "diagrams" .Tone}}{{end}}
+  </div>
+  <div class="project-copy">
+    {{if or .Fields.category .Fields.experience_type}}<p class="meta">{{.Fields.category}}{{if and .Fields.category .Fields.experience_type}} <span aria-hidden="true">/</span> {{end}}{{.Fields.experience_type}}</p>{{end}}
+    <h3><a href="{{.URL}}">{{.Title}}</a></h3>
+    {{if .Summary}}<p>{{.Summary}}</p>{{end}}
+    {{if or .Fields.status .Date}}<div class="work-meta">
+      {{if .Fields.status}}<span class="work-status">{{.Fields.status}}</span>{{end}}
+      {{if .Date}}<span>{{.Date}}</span>{{end}}
+    </div>{{end}}
+    {{template "tags" .Fields.technologies}}
+    {{template "link-row" .Links}}
+  </div>
+</article>
+{{end}}
+
+{{define "diagrams"}}
+{{if eq . "pipeline"}}
+  <svg class="cover-art" aria-hidden="true" viewBox="0 0 380 200" fill="none">
+    <path d="M0 69h380M0 131h380M75 0v200m115-200v200M305 0v200" stroke="#65786E" opacity=".36"/>
+    <path d="M106 103h48m72 0h48" stroke="#A0CCAC" stroke-width="3" stroke-dasharray="3 5"/>
+    <rect x="38" y="71" width="70" height="64" rx="8" fill="#244938" stroke="#89B29A"/>
+    <rect x="154" y="71" width="72" height="64" rx="8" fill="#335943" stroke="#9BC5A8"/>
+    <rect x="273" y="71" width="70" height="64" rx="8" fill="#244938" stroke="#89B29A"/>
+    <path d="m69 91-12 12 12 12m10-24 12 12-12 12m101-22 10-6 10 6v15l-10 6-10-6Zm0 0 10 6 10-6m-10 6v15m113-13 7 7 12-15" stroke="#DCEFDA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+{{else if eq . "network"}}
+  <svg class="cover-art" aria-hidden="true" viewBox="0 0 380 200" fill="none">
+    <path d="M0 38h380M0 163h380M97 0v200m185-200v200" stroke="#C8C9B6"/>
+    <path d="M190 64v29m-91 0h182m-182 0v32m183-32v32m-92-32v32" stroke="#4F735D" stroke-width="2"/>
+    <rect x="151" y="36" width="78" height="33" rx="6" fill="#B7C9B5" stroke="#798E78"/>
+    <rect x="75" y="122" width="49" height="39" rx="5" fill="#DDE5D7" stroke="#718777"/>
+    <rect x="166" y="122" width="49" height="39" rx="5" fill="#DDE5D7" stroke="#718777"/>
+    <rect x="257" y="122" width="49" height="39" rx="5" fill="#DDE5D7" stroke="#718777"/>
+    <path d="M168 53h23m10 0h10m-125 84h25m-25 8h17m74-8h25m-25 8h17m74-8h25m-25 8h17" stroke="#4F735D" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+{{else}}
+  <svg class="cover-art" aria-hidden="true" viewBox="0 0 380 200" fill="none">
+    <path d="M0 38h380M0 160h380M82 0v200m206-200v200" stroke="#A1AA9A" opacity=".55"/>
+    <path d="m85 46 21-15h199l-20 15M285 139l20-15V31" fill="#879C8A" stroke="#51685A"/>
+    <rect x="78" y="45" width="211" height="37" rx="5" fill="#C7D8C9" stroke="#687F70"/>
+    <rect x="78" y="80" width="211" height="37" rx="5" fill="#BACDBD" stroke="#687F70"/>
+    <rect x="78" y="115" width="211" height="37" rx="5" fill="#AEC4B4" stroke="#687F70"/>
+    <path d="M93 64h139M93 99h139m-139 35h139" stroke="#476654" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 4"/>
+    <path d="M254 64h19m-19 35h19m-19 35h19" stroke="#486C51" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+{{end}}
+{{end}}

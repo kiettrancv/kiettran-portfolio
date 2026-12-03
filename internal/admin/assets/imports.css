@@ -1,0 +1,16 @@
+.import-panel { margin-block: 1rem; }
+.import-drop { background: var(--soft); border: 1px dashed var(--pine); border-radius: .5rem; padding: 1rem; }
+.import-drop[data-active] { outline: 2px solid var(--pine); }
+.import-source h3, .import-change h3 { overflow-wrap: anywhere; }
+.import-source pre { max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: .8rem; background: var(--canvas); }
+.import-map { margin-block: .8rem; align-items: end; }
+.import-map label { margin-bottom: 0; }
+.import-diff { margin: .65rem 0; }
+.import-diff dt { font-weight: 650; margin-top: .75rem; }
+.import-diff dd { margin: .3rem 0 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
+.import-diff dd > div { min-width: 0; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .4rem; }
+.import-diff dd > div:last-child { background: var(--soft); }
+.import-diff dd p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0 0; }
+.import-change blockquote { margin: .5rem 0; overflow-wrap: anywhere; }
+#new-import ~ details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 650px) { .import-diff dd { grid-template-columns: 1fr; } }

@@ -1,0 +1,75 @@
+{{define "shell"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyEnabled":false}'>
+<title>{{.Title}} · Portfolio CMS</title>
+<link rel="stylesheet" href="/cms-assets/admin.css">
+<script src="/cms-assets/htmx-2.0.11.min.js" defer></script>
+<script src="/cms-assets/admin.js" defer></script>
+</head>
+<body class="{{if .Login}}signin{{else}}workspace{{end}}">
+<a class="skip" href="#main">Skip to content</a>
+{{if .Login}}<main id="main" class="signin-panel">{{.Body}}</main>{{else}}
+<aside class="sidebar">
+<a class="wordmark" href="/admin/dashboard"><span class="mark" aria-hidden="true">KT</span><span>Portfolio CMS<small>Owner workspace</small></span></a>
+<nav aria-label="CMS modules">
+<div class="nav-group"><p>Workspace</p>
+<a href="/admin/dashboard" {{if eq .Active "dashboard"}}aria-current="page"{{end}}>Dashboard</a>
+<a href="/admin/imports" {{if eq .Active "imports"}}aria-current="page"{{end}}>Import Studio</a>
+<a href="/admin/media" {{if eq .Active "media"}}aria-current="page"{{end}}>Media</a>
+<a href="/admin/revisions" {{if eq .Active "revisions"}}aria-current="page"{{end}}>Revisions</a></div>
+<div class="nav-group"><p>Content</p>
+<a href="/admin/profile" {{if eq .Active "profile"}}aria-current="page"{{end}}>Profile</a>
+<a href="/admin/projects" {{if eq .Active "projects"}}aria-current="page"{{end}}>Projects</a>
+<a href="/admin/experience" {{if eq .Active "experience"}}aria-current="page"{{end}}>Experience</a>
+<a href="/admin/skills" {{if eq .Active "skills"}}aria-current="page"{{end}}>Skills</a>
+<a href="/admin/skill-categories" {{if eq .Active "skill-categories"}}aria-current="page"{{end}}>Skill categories</a>
+<a href="/admin/education" {{if eq .Active "education"}}aria-current="page"{{end}}>Education</a>
+<a href="/admin/certifications" {{if eq .Active "certifications"}}aria-current="page"{{end}}>Certifications</a>
+<a href="/admin/resume" {{if eq .Active "resume"}}aria-current="page"{{end}}>Résumé</a>
+<a href="/admin/notes" {{if eq .Active "notes"}}aria-current="page"{{end}}>Notes</a></div>
+<div class="nav-group"><p>Site</p>
+<a href="/admin/pages" {{if eq .Active "pages"}}aria-current="page"{{end}}>Pages</a>
+<a href="/admin/sections" {{if eq .Active "sections"}}aria-current="page"{{end}}>Homepage sections</a>
+<a href="/admin/navigation" {{if eq .Active "navigation"}}aria-current="page"{{end}}>Navigation</a>
+<a href="/admin/appearance" {{if eq .Active "appearance"}}aria-current="page"{{end}}>Appearance</a>
+<a href="/admin/seo" {{if eq .Active "seo"}}aria-current="page"{{end}}>SEO</a>
+<a href="/admin/settings" {{if eq .Active "settings"}}aria-current="page"{{end}}>Settings</a>
+<a href="/admin/security" {{if eq .Active "security"}}aria-current="page"{{end}}>Security</a>
+<a href="/admin/backups" {{if eq .Active "backups"}}aria-current="page"{{end}}>Backups</a></div>
+</nav>
+</aside>
+<div class="workspace-body">
+<header class="topbar"><span>Administration</span><div>
+<a href="/">View portfolio</a>
+<form action="/admin/logout" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="button secondary" type="submit">Sign out</button></form>
+</div></header>
+<main id="main" class="main">
+<div class="page-heading"><h1>{{.Title}}</h1></div>
+{{.Body}}
+</main>
+</div>
+{{end}}
+</body>
+</html>{{end}}
+
+{{define "login"}}
+<div class="signin-brand"><span class="mark" aria-hidden="true">KT</span><span>Portfolio CMS</span></div>
+<h1>Sign in</h1>
+<p>Manage portfolio content, publications, and imports.</p>
+{{if .Message}}<p role="alert" class="notice error">{{.Message}}</p>{{end}}
+<form method="post" action="/admin/login">
+<input type="hidden" name="csrf" value="{{.Token}}">
+<label for="username">Username</label>
+<input id="username" name="username" autocomplete="username" required maxlength="120">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512">
+<button type="submit" class="button primary">Sign in</button>
+</form>
+<a href="/">Return to portfolio</a>
+{{end}}
+
+{{define "message"}}<section class="panel"><p>{{.}}</p><a href="/admin/dashboard">Return to dashboard</a></section>{{end}}

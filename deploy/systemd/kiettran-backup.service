@@ -1,0 +1,11 @@
+[Unit]
+Description=Quiesce and back up KietTran Portfolio CMS
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/kiettran
+ExecStart=/bin/bash /srv/kiettran/scripts/backup.sh
+TimeoutStartSec=30min
+Environment=BACKUP_DAILY=7 BACKUP_WEEKLY=4 BACKUP_MONTHLY=3

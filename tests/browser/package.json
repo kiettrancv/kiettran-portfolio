@@ -1,0 +1,15 @@
+{
+  "name": "kiettran-portfolio-browser-qa",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "test": "node qa.mjs",
+    "audit": "node audit.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "lighthouse": "13.7.0",
+    "playwright": "1.65.2"
+  }
+}

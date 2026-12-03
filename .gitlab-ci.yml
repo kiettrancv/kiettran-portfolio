@@ -1,0 +1,184 @@
+stages: [validate, test, security, build, image_scan, publish, deploy, verify]
+
+variables:
+  GO_IMAGE: golang:1.27.4-trixie
+  DOCKER_IMAGE: docker:29.10.1-cli
+  DOCKER_DIND: docker:29.10.1-dind
+  HARBOR_REGISTRY: registry.kiettran.site
+  HARBOR_REPOSITORY: registry.kiettran.site/portfolio/kiettran-site
+  TRIVY_IMAGE_SEVERITY: HIGH,CRITICAL
+  TRIVY_EXIT_CODE: "1"
+
+default:
+  interruptible: true
+
+validate:
+  stage: validate
+  image: $GO_IMAGE
+  script:
+    - test -z "$(gofmt -l cmd internal)"
+    - go mod verify
+    - go vet -mod=readonly ./...
+    - for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+    - export DATA_DIR="$(mktemp -d)"
+    - go run -mod=readonly ./cmd/cli validate
+    - go run -mod=readonly ./cmd/cli migrate
+    - go run -mod=readonly ./cmd/cli migrate
+    - go run -mod=readonly ./cmd/cli verify-db "$DATA_DIR/portfolio.db"
+
+go_tests:
+  stage: test
+  image: $GO_IMAGE
+  script:
+    - go test -mod=readonly ./...
+    - go test -mod=readonly -race ./...
+    - go build -mod=readonly -trimpath -o portfolio ./cmd/server
+    - go build -mod=readonly -trimpath -o portfolio-cli ./cmd/cli
+  artifacts:
+    expire_in: 1 day
+    paths: [portfolio, portfolio-cli]
+
+browser_tests:
+  stage: test
+  image: node:24.23.0-bookworm
+  needs: [go_tests]
+  script:
+    - npm install --global pnpm@11.25.0
+    - cd tests/browser
+    - pnpm install --frozen-lockfile
+    - pnpm exec playwright install chromium --with-deps
+    - pnpm test
+
+go_security:
+  stage: security
+  image: $GO_IMAGE
+  script:
+    - go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+    - govulncheck ./...
+    - go list -mod=readonly -m -json all > go-dependencies.json
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths: [go-dependencies.json]
+
+secret_scan:
+  stage: security
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks git --redact --no-banner --report-format json --report-path secret-scan.json .
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths: [secret-scan.json]
+
+.docker_job:
+  image: $DOCKER_IMAGE
+  services:
+    - name: $DOCKER_DIND
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_CERT_PATH: /certs/client
+    DOCKER_TLS_VERIFY: "1"
+
+build_image:
+  extends: .docker_job
+  stage: build
+  dependencies: []
+  script:
+    - docker compose --env-file .env.example config --quiet
+    - |
+      timestamp=$(printf '%s' "$CI_COMMIT_TIMESTAMP" | cut -c 1-19 | tr T ' ')
+      build_epoch=$(date -u -d "$timestamp" +%s)
+      docker build --pull --build-arg "VCS_REF=$CI_COMMIT_SHA" --build-arg "SOURCE_DATE_EPOCH=$build_epoch" \
+        --build-arg "GO_IMAGE=${GO_BASE_IMAGE:-golang:1.27.4-trixie}" \
+        --build-arg "RUNTIME_IMAGE=${RUNTIME_BASE_IMAGE:-gcr.io/distroless/static-debian13:nonroot}" \
+        -t "kiettran-site:$CI_COMMIT_SHA" .
+    - |
+      docker run -d --name portfolio-smoke --read-only --cap-drop ALL \
+        --security-opt no-new-privileges --cpus 0.5 --memory 256m \
+        --tmpfs /data:uid=65532,gid=65532,mode=0700,size=64m \
+        --tmpfs /tmp:mode=1777,size=4m "kiettran-site:$CI_COMMIT_SHA"
+      trap 'docker rm -f portfolio-smoke >/dev/null 2>&1 || :' EXIT
+      for retry in $(seq 1 15); do
+        if docker exec portfolio-smoke /app/portfolio-cli healthcheck --ready; then break; fi
+        sleep 2
+      done
+      docker exec portfolio-smoke /app/portfolio-cli healthcheck --ready
+      test "$(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' portfolio-smoke)" = '500000000 268435456'
+    - docker image inspect --format '{{.Size}}' "kiettran-site:$CI_COMMIT_SHA" > image-size.txt
+    - docker save -o portfolio-image.tar "kiettran-site:$CI_COMMIT_SHA"
+  artifacts:
+    expire_in: 2 days
+    paths: [portfolio-image.tar, image-size.txt]
+
+scan_image:
+  stage: image_scan
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  needs: [build_image]
+  script:
+    - trivy image --input portfolio-image.tar --scanners vuln --severity "$TRIVY_IMAGE_SEVERITY" --exit-code "$TRIVY_EXIT_CODE" --format json --output image-scan.json
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths: [image-scan.json]
+
+publish_image:
+  extends: .docker_job
+  stage: publish
+  needs:
+    - job: build_image
+    - job: scan_image
+      artifacts: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - |
+      export DOCKER_CONFIG="$(mktemp -d)"
+      trap 'docker logout "$HARBOR_REGISTRY" >/dev/null 2>&1 || :; rm -f -- "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG" 2>/dev/null || :' EXIT
+      printf '%s' "$HARBOR_PUSH_PASSWORD" | docker login "$HARBOR_REGISTRY" --username "$HARBOR_PUSH_USERNAME" --password-stdin
+      docker load -i portfolio-image.tar
+      docker tag "kiettran-site:$CI_COMMIT_SHA" "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
+      docker push "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
+      digest_ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$HARBOR_REPOSITORY:$CI_COMMIT_SHA")
+      printf '%s\n' "$digest_ref" | grep -Eq "^$HARBOR_REPOSITORY@sha256:[0-9a-f]{64}$"
+      printf 'PUBLISHED_IMAGE=%s\n' "$digest_ref" > release.env
+  artifacts:
+    expire_in: 30 days
+    reports:
+      dotenv: release.env
+
+deploy_production:
+  stage: deploy
+  tags: [portfolio-production]
+  interruptible: false
+  resource_group: portfolio-production
+  environment:
+    name: production
+    url: https://kiettran.site
+  needs: [publish_image]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+      allow_failure: false
+  script:
+    - sudo -- "$PORTFOLIO_DEPLOY_DIR/scripts/deploy.sh" "$PUBLISHED_IMAGE"
+
+verify_production:
+  stage: verify
+  tags: [portfolio-production]
+  needs: [deploy_production]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - |
+      for route in / /healthz /readyz /projects /experience /skills /resume /contact /admin/login; do
+        curl --fail --silent --show-error --max-time 15 --output /dev/null "https://kiettran.site$route"
+      done

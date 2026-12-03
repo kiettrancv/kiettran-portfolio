@@ -1,0 +1,151 @@
+{{define "projects"}}
+<div class="shell page page-projects">
+  {{template "intro" .}}
+  {{template "body-md" .Body}}
+  {{if .Categories}}
+  <form class="filter-bar" action="/projects" method="get">
+    <label for="category">Category</label>
+    <select id="category" name="category">
+      <option value="">All categories</option>
+      {{range .Categories}}<option{{if eq . $.Filter}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <button class="button button-outline" type="submit">Filter projects</button>
+    {{if .Filter}}<a class="quiet-link" href="/projects">Clear filter</a>{{end}}
+  </form>
+  {{end}}
+  {{if .Items}}<div class="work-grid{{if eq (len .Items) 1}} work-grid-single{{else if eq (len .Items) 3}} work-grid-three{{end}}">{{range .Items}}{{template "project-card" .}}{{end}}</div>
+  {{else}}<p class="empty-state">{{.Item.Summary}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "article"}}
+<article class="shell page case" itemscope itemtype="https://schema.org/CreativeWork">
+  {{if not .Preview}}<a class="breadcrumb" href="{{if eq .Item.Kind "notes"}}/notes{{else}}/projects{{end}}">{{if eq .Item.Kind "notes"}}All notes{{else}}All projects{{end}}</a>{{end}}
+  <header class="page-intro">
+    {{if or .Item.Fields.category .Item.Fields.experience_type}}
+    <p class="meta">{{.Item.Fields.category}}{{if and .Item.Fields.category .Item.Fields.experience_type}} <span aria-hidden="true">/</span> {{end}}{{.Item.Fields.experience_type}}</p>
+    {{end}}
+    <h1 itemprop="name">{{.H1}}</h1>
+    {{if .Item.Fields.subtitle}}<p class="article-subtitle">{{.Item.Fields.subtitle}}</p>{{end}}
+    {{if .Intro}}<p class="lead" itemprop="description">{{.Intro}}</p>{{end}}
+    {{template "link-row" .Item.Links}}
+  </header>
+  {{if .Item.Media.URL}}
+    <figure class="case-cover"><img src="{{.Item.Media.URL}}" alt="{{.Item.Media.Alt}}" width="{{.Item.Media.Width}}" height="{{.Item.Media.Height}}" itemprop="image" decoding="async">{{if .Item.Media.Caption}}<figcaption>{{.Item.Media.Caption}}</figcaption>{{end}}</figure>
+  {{else if eq .Item.Kind "projects"}}
+    <figure class="case-cover"><div class="case-illustration tone-{{.Item.Tone}}" aria-hidden="true">{{template "diagrams" .Item.Tone}}</div><figcaption>Illustrative cover</figcaption></figure>
+  {{end}}
+  <div class="case-copy">
+    {{if .Item.Facts}}<aside class="case-facts" aria-label="Project details">{{template "facts" .Item.Facts}}</aside>{{end}}
+    <div class="case-article">
+      {{template "body-md" .Item.Body}}
+      {{template "details" .Item.Details}}
+      {{if .Item.Diagram.URL}}
+        <figure class="detail-figure">{{template "asset-image" .Item.Diagram}}{{if .Item.Diagram.Caption}}<figcaption>{{.Item.Diagram.Caption}}</figcaption>{{end}}</figure>
+      {{end}}
+      {{if .Item.Related}}<section class="detail-block"><h2>Related skills</h2>{{template "link-row" .Item.Related}}</section>{{end}}
+    </div>
+  </div>
+  {{if .Item.Gallery}}
+  <section class="section case-gallery"><h2>Project gallery</h2><div class="work-grid">{{range .Item.Gallery}}<figure class="detail-figure">{{template "asset-image" .}}{{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}</figure>{{end}}</div></section>
+  {{end}}
+</article>
+{{end}}
+
+{{define "listing"}}
+<div class="shell page">
+  {{template "intro" .}}
+  {{template "body-md" .Body}}
+  {{if .Items}}
+  <div class="ruled-list">{{range .Items}}
+    <article class="listing-entry" id="{{.Slug}}">
+      <div class="listing-meta">
+        {{if eq .Kind "certifications"}}<p class="meta">{{if eq .Fields.training "true"}}Completed training{{else}}Certification{{end}}</p>
+        {{else if eq .Kind "education"}}<p class="meta">{{.Fields.school}}</p>
+        {{else if eq .Kind "experience"}}<p class="meta">{{.Fields.company}}</p>
+        {{else if eq .Kind "notes"}}<p class="meta">{{.Fields.category}}</p>{{end}}
+      </div>
+      <div>
+        <h2>{{if eq .Kind "notes"}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+        {{if .Summary}}<p>{{.Summary}}</p>{{end}}
+        {{if ne .Kind "notes"}}
+          {{template "facts" .Facts}}
+          {{template "body-md" .Body}}
+          {{range .Details}}<section class="include-detail"><h3>{{.Label}}</h3>{{template "body-md" .Value}}</section>{{end}}
+          {{template "link-row" .Links}}
+          {{if .Related}}<h3>Related work and skills</h3>{{template "link-row" .Related}}{{end}}
+          {{if .Media.URL}}<figure class="detail-figure">{{template "asset-image" .Media}}{{if .Media.Caption}}<figcaption>{{.Media.Caption}}</figcaption>{{end}}</figure>{{end}}
+        {{end}}
+      </div>
+    </article>
+  {{end}}</div>
+  {{else}}<p class="empty-state">{{.Item.Summary}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "skills"}}
+<div class="shell page">
+  {{template "intro" .}}
+  {{template "body-md" .Body}}
+  {{if .SkillGroups}}<div class="skill-index">{{range .SkillGroups}}
+  <section class="skill-group"><h2>{{.Title}}</h2>
+    {{range .Items}}<article class="skill-item" id="{{.Slug}}"><div><h3>{{.Title}}</h3>{{if .Fields.context}}<p class="meta">{{.Fields.context}}</p>{{end}}</div>
+    {{if .Summary}}<p>{{.Summary}}</p>{{end}}
+    {{template "body-md" .Body}}
+    {{template "link-row" .Related}}</article>{{end}}
+  </section>
+  {{end}}</div>{{else}}<p class="empty-state">{{.Item.Summary}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "resume"}}
+<div class="shell page resume">
+  {{template "intro" .}}
+  <div id="download" class="download-bar">
+  {{if .Resume.Media.URL}}<a href="{{.Resume.Media.URL}}" class="button button-primary" download>Download résumé PDF</a>{{if .Resume.Fields.locale_label}}<span>{{.Resume.Fields.locale_label}}</span>{{end}}
+  {{else}}<p>{{.Item.Summary}}</p>{{end}}
+  </div>
+  {{template "body-md" .Body}}
+  {{if .Profile.ID}}<section class="resume-profile">
+    <h2>{{.Profile.Title}}</h2>{{if .Profile.Fields.role}}<p>{{.Profile.Fields.role}}</p>{{end}}{{if .Profile.Fields.location}}<p>{{.Profile.Fields.location}}</p>{{end}}
+    {{if .Profile.Summary}}<p>{{.Profile.Summary}}</p>{{end}}{{if .Contacts}}<div class="link-row">{{range .Contacts}}<a href="{{contactURL .URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+  </section>{{end}}
+  {{if .Resume.Body}}{{template "body-md" .Resume.Body}}{{end}}
+  {{if .Experience}}<section class="resume-section"><h2>Experience</h2>{{range .Experience}}<article><h3>{{.Title}}</h3>{{template "facts" .Facts}}{{if .Summary}}<p>{{.Summary}}</p>{{end}}{{template "body-md" .Body}}</article>{{end}}</section>{{end}}
+  {{if .Items}}<section class="resume-section"><h2>Skills</h2><ul class="tags">{{range .Items}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}</ul></section>{{end}}
+  {{if .Education}}<section class="resume-section"><h2>Education</h2>{{range .Education}}<article><h3>{{.Title}}</h3>{{if .Fields.school}}<p>{{.Fields.school}}</p>{{end}}{{template "facts" .Facts}}</article>{{end}}</section>{{end}}
+</div>
+{{end}}
+
+{{define "simple"}}
+<div class="shell page simple-page">
+  {{template "intro" .}}
+  {{template "body-md" .Body}}
+  {{if eq .View "about"}}
+    {{if .Profile.ID}}
+    {{if .ProfileImage.URL}}<figure class="about-portrait">{{template "asset-image" .ProfileImage}}{{if .ProfileImage.Caption}}<figcaption>{{.ProfileImage.Caption}}</figcaption>{{end}}</figure>{{end}}
+    <div class="about-bio"><h2>{{.Profile.Title}}</h2>{{if .Profile.Summary}}<p class="lead">{{.Profile.Summary}}</p>{{end}}{{template "body-md" .Profile.Body}}</div>
+    <div class="link-row"><a href="/experience">Experience</a><a href="/education">Education</a><a href="/certifications">Certifications and training</a></div>
+    {{else}}<p class="empty-state">{{.Item.Summary}}</p>{{end}}
+  {{else if eq .View "contact"}}
+    {{if .Profile.Fields.availability}}<p class="available">{{.Profile.Fields.availability}}</p>{{end}}
+    {{if .Profile.Fields.location}}<p>{{.Profile.Fields.location}}</p>{{end}}
+    {{if .Contacts}}<div class="contact-links">{{range .Contacts}}<a class="button button-outline" href="{{contactURL .URL}}">{{.Label}}</a>{{end}}</div>
+    {{else}}<p class="empty-state">{{.Item.Summary}}</p>{{end}}
+  {{else if eq .View "privacy"}}
+    {{if not .Body}}<div class="prose">
+    <h2>Public pages</h2><p>The portfolio uses no third-party analytics and the public pages require no account. A theme preference, when chosen, stays in your browser. Service logs retain routine request diagnostics.</p>
+    <h2>Administration</h2><p>The private administration panel uses a secure session in production. Documents uploaded to the panel are kept private unless the owner explicitly publishes an eligible attachment.</p>
+    </div>{{end}}
+  {{else if eq .View "preview"}}
+    {{template "facts" .Item.Facts}}
+    {{template "body-md" .Item.Body}}
+    {{template "details" .Item.Details}}
+    {{if eq .Item.Kind "resume"}}{{if .Item.Media.URL}}<a class="button button-primary" href="{{.Item.Media.URL}}">Download preview PDF</a>{{end}}
+    {{else if .Item.Media.URL}}<figure class="detail-figure">{{template "asset-image" .Item.Media}}{{if .Item.Media.Caption}}<figcaption>{{.Item.Media.Caption}}</figcaption>{{end}}</figure>{{end}}
+    {{template "link-row" .Item.Links}}
+  {{else if eq .View "missing"}}
+    <a class="button button-primary" href="/">Return home</a>
+  {{end}}
+</div>
+{{end}}

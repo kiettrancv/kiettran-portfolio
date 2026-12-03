@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - '@paulirish/trace_engine@0.0.70'
+  - '@puppeteer/browsers@3.3.1'
+  - lighthouse@13.7.0
+  - puppeteer-core@26.0.0
