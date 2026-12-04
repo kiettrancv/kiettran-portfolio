@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"kiettran.site/portfolio/internal/auth"
 	"kiettran.site/portfolio/internal/config"
@@ -173,9 +174,10 @@ func (p *Panel) renderLogin(w http.ResponseWriter, r *http.Request, status int, 
 func (p *Panel) login(w http.ResponseWriter, r *http.Request) {
 	token, err := p.auth.Authenticate(r.Context(), r.PostForm.Get("username"), r.PostForm.Get("password"), p.clientKey(r))
 	if err != nil {
-		if errors.Is(err, auth.ErrRateLimited) {
-			w.Header().Set("Retry-After", "60")
-			p.renderLogin(w, r, http.StatusTooManyRequests, "Too many attempts. Try again shortly.")
+		if limited, ok := errors.AsType[*auth.RateLimitError](err); ok {
+			seconds := int((limited.RetryAfter + time.Second - 1) / time.Second)
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			p.renderLogin(w, r, http.StatusTooManyRequests, "Too many sign-in attempts. Wait and try again.")
 			return
 		}
 		p.renderLogin(w, r, http.StatusUnauthorized, "The username or password is incorrect.")
@@ -219,7 +221,7 @@ func (p *Panel) clientKey(r *http.Request) string {
 	}
 	trusted := func(ip netip.Addr) bool {
 		for _, prefix := range p.cfg.Proxies {
-			if prefix.Contains(ip.Unmap()) {
+			if prefix.Contains(ip.Unmap().WithZone("")) {
 				return true
 			}
 		}
@@ -238,7 +240,11 @@ func (p *Panel) clientKey(r *http.Request) string {
 			}
 		}
 	}
-	return addr.Unmap().String()
+	addr = addr.Unmap().WithZone("")
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, 64).Masked().String()
+	}
+	return addr.String()
 }
 
 var templates = template.Must(template.New("admin").Funcs(template.FuncMap{

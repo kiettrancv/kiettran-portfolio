@@ -1,5 +1,13 @@
 # Progress
 
+## GitLab readiness and login hardening · December 4, 2026
+
+- Updated the GitLab pipeline so an isolated Linux amd64 runner can validate, test, build and scan the image before publishing an immutable reference to Harbor. Production requires a separate protected runner, the reviewed aaPanel deployment entrypoint and an explicitly enabled manual job.
+- From the Windows checkout, GitLab resolved to the Linux VM. HTTPS did not connect and HTTP redirected to sign-in. The checkout has no Git remote. Project access, the authorized first push, runner capacity and Harbor robot variables remain pending. The previous build exhausted the VM root filesystem, so the runner needs a capacity check before registration.
+- Replaced fixed login windows with a rolling minute. The application allows up to five password attempts per IPv4 address or IPv6 /64 and fifteen site-wide, and returns HTTP 429 with a calculated retry delay. The existing production release retains its original limiter until the new image is released.
+- Passed the full Go suite, vet, focused auth and admin race tests, and a Linux amd64 cross-build. Local HTTP tests verified login quota, the retry header, protected sessions and proxy-source handling. The demo database checksum matched the recorded baseline.
+- Parsed the GitLab YAML and checked its shell blocks, Compose configuration and backup retention. Deployment artifact fixtures passed for the expected digest and rejected a different registry, mutable tag and multiple rows. The pinned CI image manifests resolved. A GitLab Runner has yet to execute the pipeline.
+
 ## Production cutover on aaPanel · December 4, 2026
 
 - Deployed the approved Linux amd64 image through aaPanel Terminal. Production runs `registry.kiettran.site/kietcv/kiettran-site@sha256:2f2fae2fe90abaf5e5ffbf57726980ed51efc7995b59797858e090147af1c855` in the `kiettran-portfolio-aa` container, bound to `127.0.0.1:18082`.

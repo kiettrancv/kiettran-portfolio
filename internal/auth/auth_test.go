@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -83,16 +84,43 @@ func TestOwnerSessionLifecycle(t *testing.T) {
 
 func TestLoginRateLimits(t *testing.T) {
 	var l limiter
-	now := time.Now()
-	for i := 0; i < 5; i++ {
-		if !l.take("same", now) {
-			t.Fatal("premature client throttle")
+	now := time.Unix(1000, 0)
+	admit := func(client string, when time.Time) {
+		t.Helper()
+		if got := l.take(client, when); got != 0 {
+			t.Fatalf("admit %q: retry after %v", client, got)
 		}
 	}
-	if l.take("same", now) || !l.take("another", now) {
-		t.Fatal("client throttle failed")
+	admit("same", now)
+	for i := 1; i < loginClientLimit; i++ {
+		admit("same", now.Add(10*time.Second))
 	}
-	if !l.take("same", now.Add(time.Minute)) {
-		t.Fatal("throttle window did not expire")
+	if got := l.take("same", now.Add(59*time.Second)); got != time.Second {
+		t.Fatalf("retry after %v, want 1s", got)
+	}
+	admit("another", now.Add(59*time.Second))
+	admit("same", now.Add(time.Minute))
+	if got := l.take("same", now.Add(time.Minute)); got != 10*time.Second {
+		t.Fatalf("rolling window released more than one attempt: retry after %v", got)
+	}
+}
+
+func TestGlobalLoginRateLimitAcrossSources(t *testing.T) {
+	var l limiter
+	now := time.Unix(2000, 0)
+	for i := 0; i < loginGlobalLimit; i++ {
+		when := now.Add(time.Duration(i) * time.Second)
+		if got := l.take(strconv.Itoa(i), when); got != 0 {
+			t.Fatalf("attempt %d prematurely blocked for %v", i, got)
+		}
+	}
+	if got := l.take("new-source", now.Add(59*time.Second)); got != time.Second {
+		t.Fatalf("global retry after %v, want 1s", got)
+	}
+	if got := l.take("new-source", now.Add(time.Minute)); got != 0 {
+		t.Fatalf("expired slot not released for %v", got)
+	}
+	if got := l.take("another-source", now.Add(time.Minute)); got != time.Second {
+		t.Fatalf("more than one global slot released: retry after %v", got)
 	}
 }

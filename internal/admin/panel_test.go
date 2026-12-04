@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -62,6 +64,7 @@ func TestLoginCSRFAndProtectedRoutes(t *testing.T) {
 	client := server.Client()
 	client.Jar = jar
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	var retryAfter string
 	check := func(method, path string, form url.Values, want int) (string, string) {
 		t.Helper()
 		req, err := http.NewRequest(method, server.URL+path, strings.NewReader(form.Encode()))
@@ -86,6 +89,7 @@ func TestLoginCSRFAndProtectedRoutes(t *testing.T) {
 		if strings.HasPrefix(path, "/admin/") && !strings.Contains(res.Header.Get("Cache-Control"), "no-store") {
 			t.Fatal("admin response is cacheable")
 		}
+		retryAfter = res.Header.Get("Retry-After")
 		return string(body), res.Header.Get("Location")
 	}
 	tokenPattern := regexp.MustCompile(`name="csrf" value="([^"]+)"`)
@@ -115,4 +119,40 @@ func TestLoginCSRFAndProtectedRoutes(t *testing.T) {
 	check("GET", "/admin/preview/"+filepath.Base(edit), nil, 200)
 	check("POST", "/admin/logout", url.Values{"csrf": {token}}, 303)
 	check("GET", "/admin/preview/"+filepath.Base(edit), nil, 303)
+
+	body, _ = check("GET", "/admin/login", nil, 200)
+	for i := 0; i < 4; i++ {
+		body, _ = check("POST", "/admin/login", url.Values{"csrf": {csrf(body)}, "username": {user}, "password": {"incorrect"}}, 401)
+	}
+	check("POST", "/admin/login", url.Values{"csrf": {csrf(body)}, "username": {user}, "password": {password}}, 429)
+	if seconds, err := strconv.Atoi(retryAfter); err != nil || seconds < 1 || seconds > 60 {
+		t.Fatalf("invalid Retry-After %q", retryAfter)
+	}
+	check("GET", "/admin/dashboard", nil, 303)
+}
+
+func TestLoginClientKey(t *testing.T) {
+	p := &Panel{cfg: config.Config{Proxies: []netip.Prefix{netip.MustParsePrefix("172.21.0.1/32")}}}
+	for _, tc := range []struct {
+		name, remote, forwarded, want string
+	}{
+		{"ignore untrusted forwarding", "192.0.2.1:1234", "203.0.113.4", "192.0.2.1"},
+		{"trusted proxy", "172.21.0.1:1234", "203.0.113.4", "203.0.113.4"},
+		{"rightmost untrusted address", "172.21.0.1:1234", "192.0.2.10, 203.0.113.4, 172.21.0.1", "203.0.113.4"},
+		{"malformed forwarded address", "172.21.0.1:1234", "203.0.113.4, bad", "172.21.0.1"},
+		{"mapped IPv4", "[::ffff:192.0.2.1]:1234", "", "192.0.2.1"},
+		{"IPv6 prefix", "[2001:db8:1:2::3]:1234", "", "2001:db8:1:2::/64"},
+		{"same forwarded IPv6 prefix", "172.21.0.1:1234", "2001:db8:1:2::af", "2001:db8:1:2::/64"},
+		{"different IPv6 prefix", "[2001:db8:1:3::3]:1234", "", "2001:db8:1:3::/64"},
+		{"scoped IPv6 peer", "[fe80::a%eth0]:1234", "", "fe80::/64"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/admin/login", nil)
+			req.RemoteAddr = tc.remote
+			req.Header.Set("X-Forwarded-For", tc.forwarded)
+			if got := p.clientKey(req); got != tc.want {
+				t.Fatalf("client key %q, want %q", got, tc.want)
+			}
+		})
+	}
 }

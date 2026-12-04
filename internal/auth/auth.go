@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -30,12 +31,24 @@ const (
 	saltSize   = 16
 	keySize    = 32
 	phcPrefix  = "$argon2id$v=19$m=32768,t=3,p=1$"
+
+	loginWindow      = time.Minute
+	loginClientLimit = 5
+	loginGlobalLimit = 15
 )
 
 type Session struct {
 	CSRF    string
 	Expires time.Time
 }
+
+// RateLimitError reports the time until a login attempt may be admitted.
+type RateLimitError struct {
+	RetryAfter time.Duration
+}
+
+func (e *RateLimitError) Error() string { return ErrRateLimited.Error() }
+func (e *RateLimitError) Unwrap() error { return ErrRateLimited }
 
 type Service struct {
 	db     *sql.DB
@@ -87,10 +100,10 @@ func (s *Service) Authenticate(ctx context.Context, username, password, clientKe
 	case s.slots <- struct{}{}:
 		defer func() { <-s.slots }()
 	default:
-		return "", ErrRateLimited
+		return "", &RateLimitError{RetryAfter: time.Second}
 	}
-	if !s.limits.take(clientKey, time.Now()) {
-		return "", ErrRateLimited
+	if retryAfter := s.limits.take(clientKey, time.Now()); retryAfter > 0 {
+		return "", &RateLimitError{RetryAfter: retryAfter}
 	}
 	if len(password) > 1024 {
 		return "", s.invalid(ctx)
@@ -239,25 +252,51 @@ func validToken(token string) bool {
 	return true
 }
 
-type limiter struct {
-	mu      sync.Mutex
-	end     time.Time
-	global  int
-	clients map[string]int
+type loginAttempt struct {
+	client  string
+	expires time.Time
 }
 
-func (l *limiter) take(client string, now time.Time) bool {
+type limiter struct {
+	mu       sync.Mutex
+	attempts []loginAttempt
+}
+
+func (l *limiter) take(client string, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if !now.Before(l.end) {
-		l.end = now.Add(time.Minute)
-		l.global = 0
-		l.clients = make(map[string]int)
+
+	expired := 0
+	for _, attempt := range l.attempts {
+		if attempt.expires.After(now) {
+			break
+		}
+		expired++
 	}
-	if l.global >= 30 || l.clients[client] >= 5 {
-		return false
+	l.attempts = slices.Delete(l.attempts, 0, expired)
+
+	var retryAfter time.Duration
+	if len(l.attempts) >= loginGlobalLimit {
+		retryAfter = l.attempts[0].expires.Sub(now)
 	}
-	l.global++
-	l.clients[client]++
-	return true
+	var clientExpiry time.Time
+	clientAttempts := 0
+	for _, attempt := range l.attempts {
+		if attempt.client != client {
+			continue
+		}
+		if clientAttempts == 0 {
+			clientExpiry = attempt.expires
+		}
+		clientAttempts++
+	}
+	if clientAttempts >= loginClientLimit {
+		retryAfter = max(retryAfter, clientExpiry.Sub(now))
+	}
+	if retryAfter > 0 {
+		return retryAfter
+	}
+
+	l.attempts = append(l.attempts, loginAttempt{client: client, expires: now.Add(loginWindow)})
+	return 0
 }

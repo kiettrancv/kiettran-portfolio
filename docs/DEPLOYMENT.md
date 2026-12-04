@@ -2,7 +2,7 @@
 
 Use the [isolated staging checklist](STAGING.md) to verify container behavior and recovery before requesting production approval.
 
-The existing Nginx installation terminates TLS for `kiettran.site`. It proxies to one Linux container through a loopback-only host port. SQLite, uploaded media, and private inputs use a dedicated local data directory. Harbor serves new images at `registry.kiettran.site/kietcv/kiettran-site`. GitLab builds, validates, scans, and publishes reviewed releases. A manual production job applies the exact digest from that pipeline.
+The existing Nginx installation terminates TLS for `kiettran.site`. It proxies to one Linux container through a loopback-only host port. SQLite, uploaded media, and private inputs use a dedicated local data directory. Harbor serves new images at `registry.kiettran.site/kietcv/kiettran-site`. The GitLab pipeline validates the source, builds and scans a Linux amd64 image, and publishes a commit tag on a protected default branch. The manual production job uses the immutable digest published by the same pipeline.
 
 ## Preflight
 
@@ -20,7 +20,7 @@ Set the canonical origin to `https://kiettran.site`. Nginx must overwrite the re
 
 ## Release workflow
 
-- The private Harbor project `kietcv` has a build robot authorized to push and pull within `kiettran-site`. Deployments use an independent pull-only identity. Configure immutable commit tags and keep the current and previous digests within registry retention. [Harbor project robot accounts](https://goharbor.io/docs/2.9.0/working-with-projects/project-configuration/create-robot-accounts/)
+- Give the private Harbor project `kietcv` a build robot authorized to push and pull images. Use an independent pull-only identity for deployments. Configure immutable commit tags and keep the current and previous digests within registry retention. [Harbor project robot accounts](https://goharbor.io/docs/2.9.0/working-with-projects/project-configuration/create-robot-accounts/)
 - Use a protected default branch, protected production variables and runner, a production environment, and a manual production job with serialized deploys. Enable an independent environment approval where the installed GitLab tier supports it. [GitLab deployment approvals](https://docs.gitlab.com/ci/environments/deployment_approvals/)
 - Resolve and record the pushed manifest digest. Pull and validate the candidate before taking the service offline. Quiesce the application for the coordinated backup and keep the previous image reference. Bring up the candidate, wait for readiness, smoke-test the routes, and verify persistent data before recording release success.
 - In a compatible schema rollback, restore the previous immutable image and re-run smoke checks. A schema-incompatible rollback requires an authorized restore of the coordinated pre-deploy data set. Prefer additive migrations so a routine rollback preserves changes made after release.
@@ -29,7 +29,9 @@ Set the canonical origin to `https://kiettran.site`. Nginx must overwrite the re
 
 Phase 0 observed Go 1.26.1 on Windows amd64, Docker CLI 29.9.2, Compose 5.6.1, and Git 2.56.0.windows.4. The Docker Desktop Linux engine did not answer on its named pipe. Go 1.27.4 was the current stable patch in the Go project’s listings on 2026-12-03. Runtime version, image build, container limits, and release timings require execution evidence after implementation. [Go releases](https://go.dev/dl/)
 
-## First deployment
+## New Compose installation
+
+Use this procedure when provisioning a new Compose stack. The [aaPanel production integration](#aapanel-production-integration) covers the existing deployment.
 
 Install the reviewed `compose.yaml`, `.env.example`, `scripts/` and Nginx location example in the approved host deployment directory. The example service and timer use `/srv/kiettran`. Keep deployment files root-owned, install the shell entrypoints with mode `0755`, and enable access to Docker only for the deployment operator. Copy the environment example to `.env` with mode `0600`. Set the port and observed direct-proxy CIDR before approving the release.
 
@@ -64,11 +66,17 @@ The seed command creates reviewable drafts. Log in over HTTPS and verify the per
 
 ## GitLab runner and variables
 
-The build and publish jobs need a Docker runner configured for TLS Docker-in-Docker, including its private `/certs/client` mount. Keep that runner isolated from the production host. Supply masked and protected `HARBOR_PUSH_USERNAME` and `HARBOR_PUSH_PASSWORD` only to protected refs. Configure immutability and retention rules in the Harbor project `kietcv`.
+Use a private GitLab project with a protected default branch and a project Docker runner on an isolated `linux/amd64` host. Enable untagged jobs for this project runner. The build and publish jobs use TLS Docker-in-Docker and require a private `/certs/client` volume. Check storage on the runner before the first build. The GitLab VM previously filled its root filesystem during a direct image build, so allocate enough space for a clean build, its cache and job artifacts. [GitLab Docker-in-Docker with TLS](https://docs.gitlab.com/ci/docker/docker_in_docker/) · [Self-managed runner security](https://docs.gitlab.com/runner/security/)
 
-The protected shell runner tagged `portfolio-production` uses the configured `PORTFOLIO_DEPLOY_DIR`. Grant it permission to invoke the installed, root-owned deploy entrypoint through `sudo`. Keep pull-only credentials on the deployment host. Keep the checked-in scripts, Compose and proxy configuration reviewed and in sync with the copies installed on the host. Use branch protection, a manually approved production job and an environment approval where available.
+Set `HARBOR_PUSH_USERNAME` and `HARBOR_PUSH_PASSWORD` as protected CI/CD variables scoped to the `registry` environment. Disable variable expansion. Mask the secret and hide it where supported. Keep the production pull-only credential on the production host. Review the first pipeline's test, security, smoke test and scan results, then record the digest in the `release.env` artifact. [GitLab CI/CD variables](https://docs.gitlab.com/ci/variables/) · [GitLab environment scope](https://docs.gitlab.com/ci/environments/#limit-the-environment-scope-of-a-cicd-variable)
 
 Set `GO_BASE_IMAGE` and `RUNTIME_BASE_IMAGE` to confirmed `image@sha256:…` references to reproduce the container from identical base layers. GitLab records the source revision and commit timestamp during the build. Tags default to the chosen Go release and the supported distroless runtime, and the production job always deploys the output manifest digest. The runtime image includes Go and module license notices under `/app/licenses`. Set `TRIVY_IMAGE_SEVERITY` and `TRIVY_EXIT_CODE` according to the project’s reviewed release thresholds.
+
+## aaPanel production integration
+
+The live aaPanel release uses the `kiettran-portfolio-aa` container, a bind-mounted data directory and Nginx at `127.0.0.1:18082`. Before enabling GitLab deployment, provision and stage-test a root-owned `/usr/local/sbin/kiettran-portfolio-deploy` entrypoint for this layout. It must accept exactly one digest-pinned reference to `registry.kiettran.site/kietcv/kiettran-site`, coordinate the backup of the current data mount, preserve the loopback route, verify the resulting image and readiness, and recover the previous deployment on failure. The generic Compose scripts assume a Compose-managed container. [Production cutover record](../PROGRESS.md#production-cutover-on-aapanel--december-4-2026)
+
+Use a separate protected project shell runner tagged `portfolio-production`. Limit its sudo access to the reviewed root-owned entrypoint. Configure the `production` environment and authorize its manual job. Add a protected project variable `PORTFOLIO_PRODUCTION_READY` with value `true` and scope `*` after the runner and entrypoint pass a staged rehearsal. GitLab evaluates the variable when creating the pipeline and reads the released digest from that pipeline's artifact when the manual job runs. [Protected runners](https://docs.gitlab.com/ci/runners/configure_runners/) · [GitLab manual jobs](https://docs.gitlab.com/ci/jobs/job_control/)
 
 ## Rollback
 

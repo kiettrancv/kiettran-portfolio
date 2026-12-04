@@ -6,7 +6,7 @@ The internet reaches only Nginx and predefined public handlers. The single owner
 
 ## Controls
 
-- Require a minimum 15-character owner password. Use Argon2id through the Go cryptographic library. Bound concurrent password derivations and apply account-independent login throttles. Store digests of random session identifiers. Issue a fresh session after login, revoke sessions on password rotation, enforce expiry and use HttpOnly SameSite cookies with Secure in HTTPS environments.
+- Require a minimum 15-character owner password. Use Argon2id through the Go cryptographic library. Allow one password verification at a time, up to five attempts per IPv4 address or IPv6 /64 and fifteen attempts site-wide in a rolling minute. Login throttling is independent of the submitted username and returns HTTP 429 with a retry delay. Store digests of random session identifiers. Issue a fresh session after login, revoke sessions on password rotation, enforce expiry and use HttpOnly SameSite cookies with Secure in HTTPS environments. [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
 - Require a session-bound CSRF token for admin mutations and same-origin checks when browser origin data is supplied. Apply CSRF to login and stream bounds to all upload routes. Keep admin, private files and previews no-store and noindex.
 - Use strict same-origin CSP, frame denial, nosniff, referrer and feature restrictions. Serve HSTS in the HTTPS production configuration. Disallow inline scripts and rendering uploaded markup.
 - Escape templates by default. Render Markdown without raw HTML and unsafe URL protocols. Use parameterized SQL and optimistic concurrency checks.

@@ -4,8 +4,6 @@ variables:
   GO_IMAGE: golang:1.27.4-trixie
   DOCKER_IMAGE: docker:29.10.1-cli
   DOCKER_DIND: docker:29.10.1-dind
-  HARBOR_REGISTRY: registry.kiettran.site
-  HARBOR_REPOSITORY: registry.kiettran.site/kietcv/kiettran-site
   TRIVY_IMAGE_SEVERITY: HIGH,CRITICAL
   TRIVY_EXIT_CODE: "1"
 
@@ -83,6 +81,8 @@ secret_scan:
   services:
     - name: $DOCKER_DIND
       alias: docker
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
   variables:
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: /certs
@@ -97,13 +97,14 @@ build_image:
     - docker compose --env-file .env.example config --quiet
     - |
       build_epoch=$(git show -s --format=%ct "$CI_COMMIT_SHA")
-      docker build --pull --build-arg "VCS_REF=$CI_COMMIT_SHA" --build-arg "SOURCE_DATE_EPOCH=$build_epoch" \
+      docker build --pull --platform linux/amd64 --build-arg "VCS_REF=$CI_COMMIT_SHA" --build-arg "SOURCE_DATE_EPOCH=$build_epoch" \
         --build-arg "GO_IMAGE=${GO_BASE_IMAGE:-golang:1.27.4-trixie}" \
         --build-arg "RUNTIME_IMAGE=${RUNTIME_BASE_IMAGE:-gcr.io/distroless/static-debian13:nonroot}" \
         -t "kiettran-site:$CI_COMMIT_SHA" .
     - |
-      docker run -d --name portfolio-smoke --read-only --cap-drop ALL \
-        --security-opt no-new-privileges --cpus 0.5 --memory 256m \
+      docker run -d --pull never --name portfolio-smoke --network none --read-only --cap-drop ALL \
+        --security-opt no-new-privileges --cpus 0.5 --memory 256m --pids-limit 128 \
+        -e APP_ENV=production -e APP_BASE_URL=https://kiettran.site \
         --tmpfs /data:uid=65532,gid=65532,mode=0700,size=64m \
         --tmpfs /tmp:mode=1777,size=4m "kiettran-site:$CI_COMMIT_SHA"
       trap 'docker rm -f portfolio-smoke >/dev/null 2>&1 || :' EXIT
@@ -111,8 +112,11 @@ build_image:
         if docker exec portfolio-smoke /app/portfolio-cli healthcheck --ready; then break; fi
         sleep 2
       done
+      docker exec portfolio-smoke /app/portfolio-cli healthcheck
       docker exec portfolio-smoke /app/portfolio-cli healthcheck --ready
-      test "$(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}' portfolio-smoke)" = '500000000 268435456'
+      docker exec portfolio-smoke /app/portfolio-cli verify-db /data/portfolio.db
+      test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "kiettran-site:$CI_COMMIT_SHA")" = 'linux/amd64'
+      test "$(docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.PidsLimit}} {{.HostConfig.ReadonlyRootfs}}' portfolio-smoke)" = '500000000 268435456 128 true'
     - docker image inspect --format '{{.Size}}' "kiettran-site:$CI_COMMIT_SHA" > image-size.txt
     - docker save -o portfolio-image.tar "kiettran-site:$CI_COMMIT_SHA"
   artifacts:
@@ -135,6 +139,9 @@ scan_image:
 publish_image:
   extends: .docker_job
   stage: publish
+  environment:
+    name: registry
+    action: prepare
   needs:
     - job: build_image
     - job: scan_image
@@ -143,42 +150,55 @@ publish_image:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   script:
     - |
+      : "${HARBOR_PUSH_USERNAME:?Configure the protected registry CI robot username}"
+      : "${HARBOR_PUSH_PASSWORD:?Configure the protected registry CI robot secret}"
+      registry=registry.kiettran.site
+      repository="$registry/kietcv/kiettran-site"
       export DOCKER_CONFIG="$(mktemp -d)"
-      trap 'docker logout "$HARBOR_REGISTRY" >/dev/null 2>&1 || :; rm -f -- "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG" 2>/dev/null || :' EXIT
-      printf '%s' "$HARBOR_PUSH_PASSWORD" | docker login "$HARBOR_REGISTRY" --username "$HARBOR_PUSH_USERNAME" --password-stdin
+      trap 'docker logout "$registry" >/dev/null 2>&1 || :; rm -f -- "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG" 2>/dev/null || :' EXIT
+      printf '%s' "$HARBOR_PUSH_PASSWORD" | docker login "$registry" --username "$HARBOR_PUSH_USERNAME" --password-stdin
       docker load -i portfolio-image.tar
-      docker tag "kiettran-site:$CI_COMMIT_SHA" "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
-      docker push "$HARBOR_REPOSITORY:$CI_COMMIT_SHA"
-      digest=$(docker buildx imagetools inspect "$HARBOR_REPOSITORY:$CI_COMMIT_SHA" --format '{{.Manifest.Digest}}')
+      docker tag "kiettran-site:$CI_COMMIT_SHA" "$repository:$CI_COMMIT_SHA"
+      docker push "$repository:$CI_COMMIT_SHA"
+      digest=$(docker buildx imagetools inspect "$repository:$CI_COMMIT_SHA" --format '{{.Manifest.Digest}}')
       printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
-      printf 'PUBLISHED_IMAGE=%s@%s\n' "$HARBOR_REPOSITORY" "$digest" > release.env
+      printf 'PUBLISHED_IMAGE=%s@%s\n' "$repository" "$digest" > release.env
   artifacts:
     expire_in: 30 days
-    reports:
-      dotenv: release.env
+    paths: [release.env]
 
 deploy_production:
   stage: deploy
   tags: [portfolio-production]
   interruptible: false
   resource_group: portfolio-production
+  variables:
+    GIT_STRATEGY: empty
   environment:
     name: production
     url: https://kiettran.site
   needs: [publish_image]
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$PORTFOLIO_PRODUCTION_READY == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
       when: manual
       allow_failure: false
   script:
-    - sudo -- "$PORTFOLIO_DEPLOY_DIR/scripts/deploy.sh" "$PUBLISHED_IMAGE"
+    - |
+      test "$(wc -l < release.env)" -eq 1
+      IFS= read -r release < release.env
+      printf '%s\n' "$release" | grep -Eq '^PUBLISHED_IMAGE=registry\.kiettran\.site/kietcv/kiettran-site@sha256:[0-9a-f]{64}$'
+      sudo -n -- /usr/local/sbin/kiettran-portfolio-deploy "${release#PUBLISHED_IMAGE=}"
 
 verify_production:
   stage: verify
   tags: [portfolio-production]
-  needs: [deploy_production]
+  variables:
+    GIT_STRATEGY: empty
+  needs:
+    - job: deploy_production
+      artifacts: false
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+    - if: '$PORTFOLIO_PRODUCTION_READY == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
   script:
     - |
       for route in / /healthz /readyz /projects /experience /skills /resume /contact /admin/login; do
