@@ -1,5 +1,13 @@
 # Progress
 
+## Phase 10 · December 4, 2026
+
+- Reviewed the Windows checkout, the production Dockerfile, Compose, operations scripts, and the GitLab/Harbor release flow. Git Bash syntax checks passed for the four operations scripts. The application baseline remains `6361275` and its prior history is preserved.
+- Added a [Phase 10 runbook](docs/PHASE_10.md) with a separate Kyet Tran owner database, masked PowerShell password setup, the four environment procedures, and an isolated Linux acceptance checklist. The earlier Alex Morgan preview is a published demo fixture.
+- Remaining staging blockers include private GitLab project setup and approved first push, access to the Linux VM or isolated TLS Docker Runner, the actual Linux image build and architecture check, container hardening and cgroup limits, idle/workload RAM and image-size measurements, and owner, import, restart, and isolated restore verification on Docker.
+- Remaining release blockers include private Harbor publication and verified pull-only access using separate robot accounts, owner sign-off on personal content, and an independently approved production preflight for TLS, Nginx and the deployment host. Production rollout stays pending.
+- The Linux VM or Runner is the path for staging. Phase 10 did not execute the remote push, initialize an owner, modify virtualization or production, or collect Docker benchmarks. The Phase 9 native measurements and Compose rendering remain historical evidence.
+
 ## Phase 9 · December 3, 2026
 
 - Captured the prior implementation as a local baseline commit and performed the independent source, browser and operations audit. The currently configured Git author was used for local commits.
