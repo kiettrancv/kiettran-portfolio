@@ -1,5 +1,14 @@
 # Progress
 
+## Production cutover on aaPanel · December 4, 2026
+
+- Deployed the approved Linux amd64 image through aaPanel Terminal. Production runs `registry.kiettran.site/kietcv/kiettran-site@sha256:2f2fae2fe90abaf5e5ffbf57726980ed51efc7995b59797858e090147af1c855` in the `kiettran-portfolio-aa` container, bound to `127.0.0.1:18082`.
+- Backed up the previous webroot and Nginx site configuration under `/srv/kiettran-portfolio/aa-20261204-d81ba9a/backup`. Verified the archive listing and SHA-256 checksums before and after cutover. The previous document root remains at `/www/wwwroot/kiettran.site`.
+- Restored the archive from the personal local instance into the dedicated production data mount. Verified the checksum, SQLite integrity, foreign keys, and 54 current published snapshots before cutover and counted all 54 again on production. The transfer omitted the temporary local account and sessions. Verified that the demo database hash matched the pre-deployment hash.
+- Added a site-specific Nginx include at `/www/server/panel/vhost/nginx/extension/kiettran.site/portfolio-container.conf`. Validated the effective Nginx configuration before graceful reload. The original vhost, certificate and aaPanel ACME include remain in place. Roll back routing by moving this new include outside the vhost include directory, validating with `/www/server/nginx/sbin/nginx -t` and performing a graceful reload.
+- The restart check passed. Origin and external HTTPS checks returned HTTP 200 for the homepage, liveness, readiness, projects, skills, CMS sign-in and stylesheet. HTTP redirected to HTTPS. A signed-out preview redirected to sign-in with a private cache policy. Docker reported the live container healthy.
+- Production owner setup remains pending the owner's password entry. The script at `/srv/kiettran-portfolio/aa-20261204-d81ba9a/init-owner.sh` prompts for the password without echo before invoking the standard CLI for `kiet`.
+
 ## Owner release candidate · December 4, 2026
 
 - Published 39 pending records in the personal loopback instance. All 54 current records are published, including Kyet Tran's profile and SEO title. The personal database was snapshotted before publication. The synthetic demo database was left intact.
