@@ -1,6 +1,6 @@
 .import-panel { margin-block: 1rem; }
-.import-drop { background: var(--soft); border: 1px dashed var(--pine); border-radius: .5rem; padding: 1rem; }
-.import-drop[data-active] { outline: 2px solid var(--pine); }
+.import-drop { background: var(--soft); border: 1px dashed var(--accent); border-radius: .5rem; padding: 1rem; }
+.import-drop[data-active] { outline: 2px solid var(--focus); }
 .import-source h3, .import-change h3 { overflow-wrap: anywhere; }
 .import-source pre { max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: .8rem; background: var(--canvas); }
 .import-map { margin-block: .8rem; align-items: end; }

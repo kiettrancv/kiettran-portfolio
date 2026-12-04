@@ -27,6 +27,31 @@
     renderMenu();
   }
 
+  const selectAll = document.querySelector("[data-select-records]");
+  if (selectAll) {
+    const publicationForm = selectAll.form;
+    const records = Array.from(publicationForm.querySelectorAll('input[name="selection"]:enabled'));
+    if (records.length > Number(publicationForm.dataset.publicationLimit)) {
+      publicationForm.querySelector("[data-selection-limit]").hidden = false;
+    } else if (records.length) {
+      const updateSelectAll = () => {
+        const checked = records.filter(record => record.checked).length;
+        selectAll.checked = checked === records.length;
+        selectAll.indeterminate = checked > 0 && checked < records.length;
+      };
+
+      selectAll.addEventListener("change", () => {
+        for (const record of records) record.checked = selectAll.checked;
+        updateSelectAll();
+      });
+      for (const record of records) record.addEventListener("change", updateSelectAll);
+      window.addEventListener("pageshow", updateSelectAll);
+      updateSelectAll();
+      selectAll.closest("label").hidden = false;
+      publicationForm.querySelector("[data-selection-heading]").hidden = true;
+    }
+  }
+
   const form = document.querySelector("[data-watch-changes]");
   if (!form) return;
 

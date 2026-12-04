@@ -2,7 +2,7 @@
 
 Use the [isolated staging checklist](STAGING.md) to verify container behavior and recovery before requesting production approval.
 
-The existing Nginx installation terminates TLS for `kiettran.site`. It proxies to one Linux container through a loopback-only host port. SQLite, uploaded media, and private inputs use a dedicated local data directory. Harbor serves images at `registry.kiettran.site/portfolio/kiettran-site`. GitLab builds, validates, scans, and publishes reviewed releases. A manual production job applies the exact digest from that pipeline.
+The existing Nginx installation terminates TLS for `kiettran.site`. It proxies to one Linux container through a loopback-only host port. SQLite, uploaded media, and private inputs use a dedicated local data directory. Harbor serves new images at `registry.kiettran.site/kietcv/kiettran-site`. GitLab builds, validates, scans, and publishes reviewed releases. A manual production job applies the exact digest from that pipeline.
 
 ## Preflight
 
@@ -20,7 +20,7 @@ Set the canonical origin to `https://kiettran.site`. Nginx must overwrite the re
 
 ## Release workflow
 
-- The Harbor project has a build robot authorized to push and pull within the portfolio repository. Deployments use an independent pull-only identity. Configure immutable commit tags and keep the current and previous digests within registry retention. [Harbor project robot accounts](https://goharbor.io/docs/2.9.0/working-with-projects/project-configuration/create-robot-accounts/)
+- The private Harbor project `kietcv` has a build robot authorized to push and pull within `kiettran-site`. Deployments use an independent pull-only identity. Configure immutable commit tags and keep the current and previous digests within registry retention. [Harbor project robot accounts](https://goharbor.io/docs/2.9.0/working-with-projects/project-configuration/create-robot-accounts/)
 - Use a protected default branch, protected production variables and runner, a production environment, and a manual production job with serialized deploys. Enable an independent environment approval where the installed GitLab tier supports it. [GitLab deployment approvals](https://docs.gitlab.com/ci/environments/deployment_approvals/)
 - Resolve and record the pushed manifest digest. Pull and validate the candidate before taking the service offline. Quiesce the application for the coordinated backup and keep the previous image reference. Bring up the candidate, wait for readiness, smoke-test the routes, and verify persistent data before recording release success.
 - In a compatible schema rollback, restore the previous immutable image and re-run smoke checks. A schema-incompatible rollback requires an authorized restore of the coordinated pre-deploy data set. Prefer additive migrations so a routine rollback preserves changes made after release.
@@ -64,7 +64,7 @@ The seed command creates reviewable drafts. Log in over HTTPS and verify the per
 
 ## GitLab runner and variables
 
-The build and publish jobs need a Docker runner configured for TLS Docker-in-Docker, including its private `/certs/client` mount. Keep that runner isolated from the production host. Supply masked and protected `HARBOR_PUSH_USERNAME` and `HARBOR_PUSH_PASSWORD` only to protected refs. Configure the Harbor portfolio project’s immutability and retention rules.
+The build and publish jobs need a Docker runner configured for TLS Docker-in-Docker, including its private `/certs/client` mount. Keep that runner isolated from the production host. Supply masked and protected `HARBOR_PUSH_USERNAME` and `HARBOR_PUSH_PASSWORD` only to protected refs. Configure immutability and retention rules in the Harbor project `kietcv`.
 
 The protected shell runner tagged `portfolio-production` uses the configured `PORTFOLIO_DEPLOY_DIR`. Grant it permission to invoke the installed, root-owned deploy entrypoint through `sudo`. Keep pull-only credentials on the deployment host. Keep the checked-in scripts, Compose and proxy configuration reviewed and in sync with the copies installed on the host. Use branch protection, a manually approved production job and an environment approval where available.
 
@@ -73,3 +73,5 @@ Set `GO_BASE_IMAGE` and `RUNTIME_BASE_IMAGE` to confirmed `image@sha256:…` ref
 ## Rollback
 
 Run `sudo bash /srv/kiettran/scripts/deploy.sh --rollback` for a known schema-compatible prior release. The deploy script backs up the current data, pulls and starts the prior digest, checks readiness and verifies the core routes. Release state is recorded in `.release/current-image` and `.release/previous-image`. If the target binary cannot open the current migration state, use the coordinated restore procedure in the runbook.
+
+Recorded current and previous digests can reference `registry.kiettran.site/portfolio/kiettran-site`. Preserve pull access to that repository while any recorded release depends on it.

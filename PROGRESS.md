@@ -1,5 +1,13 @@
 # Progress
 
+## Owner release candidate · December 4, 2026
+
+- Published 39 pending records in the personal loopback instance. All 54 current records are published, including Kyet Tran's profile and SEO title. The personal database was snapshotted before publication. The synthetic demo database was left intact.
+- Added Select all for eligible rows in the active module filter. The control supports keyboard and mixed state, and retains the server's 50-record limit for atomic updates.
+- Switched the public default to slate with system, light, and dark settings. Updated the CMS to a matching slate palette that follows the OS. Verified mobile navigation, layout, theme switching, and bulk publication with the browser workflow and accessibility checks.
+- Passed the complete Go tests, vet, Linux amd64 cross-build, browser QA and Phase 9 browser workflows, Compose rendering, release-reference validation and backup-retention tests. Confirmed the owner's Linux VM runs Docker Engine 28.1.1 and authenticated access to the private Harbor project `kietcv`.
+- The release image excludes local CMS data and credentials. Content transfer, production owner initialization with a password of at least 15 characters, and the separately authorized production rollout remain pending.
+
 ## Phase 10 · December 4, 2026
 
 - Reviewed the Windows checkout, the production Dockerfile, Compose, operations scripts, and the GitLab/Harbor release flow. Git Bash syntax checks passed for the four operations scripts. The application baseline remains `6361275` and its prior history is preserved.

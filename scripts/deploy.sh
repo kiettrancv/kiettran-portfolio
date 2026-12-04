@@ -8,13 +8,15 @@ candidate=$1
 if [[ "$candidate" == --rollback ]]; then
     [[ -s "$root/.release/previous-image" ]] || die "No previous release is recorded."
     candidate=$(cat "$root/.release/previous-image")
+    valid_release "$candidate" recorded || die "Invalid previous release reference."
+else
+    valid_release "$candidate" || die "Expected a kietcv Harbor image reference with a SHA-256 digest."
 fi
-valid_release "$candidate" || die "Expected a portfolio Harbor image reference with a SHA-256 digest."
 initialize_storage
 previous=""
 if [[ -s "$root/.release/current-image" ]]; then
     previous=$(cat "$root/.release/current-image")
-    valid_release "$previous" || die "Invalid current release reference."
+    valid_release "$previous" recorded || die "Invalid current release reference."
 fi
 export PORTFOLIO_IMAGE
 PORTFOLIO_IMAGE=$candidate

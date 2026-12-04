@@ -32,7 +32,11 @@ image_reference() {
 }
 
 valid_release() {
-    [[ "$1" =~ ^registry\.kiettran\.site/portfolio/kiettran-site@sha256:[0-9a-f]{64}$ ]]
+    local project=kietcv
+    if [[ ${2:-} == recorded ]]; then
+        project='(kietcv|portfolio)'
+    fi
+    [[ "$1" =~ ^registry\.kiettran\.site/$project/kiettran-site@sha256:[0-9a-f]{64}$ ]]
 }
 
 cli() {

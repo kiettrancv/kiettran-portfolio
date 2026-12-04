@@ -20,16 +20,18 @@
 </div>
 <section class="panel panel-table">
 {{if .Records}}
-<form method="post" action="/admin/bulk/{{.Kind.Key}}/publication">
+<form method="post" action="/admin/bulk/{{.Kind.Key}}/publication" data-publication-limit="{{.PublicationLimit}}">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
-<div class="table-scroll"><table><thead><tr><th scope="col">Select</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Order</th><th scope="col">Updated</th></tr></thead><tbody>
+<div class="table-scroll"><table><thead><tr>
+<th scope="col"><span data-selection-heading>Select</span><label class="select-records" hidden><input type="checkbox" data-select-records> Select all</label></th>
+<th scope="col">Title</th><th scope="col">Status</th><th scope="col">Order</th><th scope="col">Updated</th></tr></thead><tbody>
 {{range .Records}}<tr>
 <td>{{if not .Archived}}<input type="checkbox" name="selection" value="{{.ID}}:{{.Version}}" aria-label="Select {{.Title}}">{{end}}</td>
 <th scope="row"><a href="/admin/edit/{{.Kind}}/{{.ID}}">{{.Title}}</a><small>{{.Slug}}</small></th>
 <td>{{if .Archived}}Archived{{else if and .Published (eq .PublishedVersion .Version)}}Published{{else if .Published}}Draft changes{{else}}Draft{{end}}</td><td>{{.Position}}</td><td>{{day .Updated}}</td>
 </tr>{{end}}
 </tbody></table></div>
-<div class="actions bulk-actions"><button class="button secondary" name="action" value="publish">Publish selected</button><button class="button secondary" name="action" value="unpublish">Unpublish selected</button></div>
+<div class="actions bulk-actions"><button class="button secondary" name="action" value="publish">Publish selected</button><button class="button secondary" name="action" value="unpublish">Unpublish selected</button><small data-selection-limit hidden>Filter to {{.PublicationLimit}} records or fewer to select all.</small></div>
 </form>
 {{else}}<div class="empty"><h2>No matching records</h2><p>Create a record or change the filters.</p></div>{{end}}
 </section>

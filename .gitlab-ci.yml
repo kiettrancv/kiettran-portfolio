@@ -5,7 +5,7 @@ variables:
   DOCKER_IMAGE: docker:29.10.1-cli
   DOCKER_DIND: docker:29.10.1-dind
   HARBOR_REGISTRY: registry.kiettran.site
-  HARBOR_REPOSITORY: registry.kiettran.site/portfolio/kiettran-site
+  HARBOR_REPOSITORY: registry.kiettran.site/kietcv/kiettran-site
   TRIVY_IMAGE_SEVERITY: HIGH,CRITICAL
   TRIVY_EXIT_CODE: "1"
 

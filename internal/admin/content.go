@@ -70,7 +70,8 @@ func (p *Panel) entries(w http.ResponseWriter, r *http.Request) {
 		Records             []content.Record
 		Query, Filter, Sort string
 		CSRF                string
-	}{kind, records, query, filter, sort, CSRF(r)})
+		PublicationLimit    int
+	}{kind, records, query, filter, sort, CSRF(r), content.MaxPublicationEntries})
 }
 
 func (p *Panel) bulk(w http.ResponseWriter, r *http.Request) {

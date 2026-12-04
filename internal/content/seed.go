@@ -123,7 +123,7 @@ func ownerSeed() []Record {
 		{Kind: "education", Slug: "information-technology", Title: "Bachelor’s degree in Information Technology", Enabled: true, Fields: map[string]string{"school": "Ho Chi Minh City Open University", "degree": "Bachelor’s degree", "major": "Information Technology", "end_date": "2025", "gpa": "3.22/4.0", "show_gpa": "false"}},
 		{Kind: "certifications", Slug: "devops-for-fresher", Title: "DevOps for Fresher", Summary: "Completed training.", Enabled: true, Fields: map[string]string{"issue_date": "2026-11", "training": "true"}},
 		{Kind: "settings", Slug: "site", Title: "Site settings", Enabled: true, Fields: map[string]string{"notes_enabled": "false", "hero_cta_label": "Explore My Work", "hero_cta_url": "/projects", "resume_cta_label": "Download Resume", "resume_cta_url": "/resume#download"}},
-		{Kind: "appearance", Slug: "site", Title: "Site appearance", Enabled: true, Fields: map[string]string{"accent": "forest", "theme": "system"}},
+		{Kind: "appearance", Slug: "site", Title: "Site appearance", Enabled: true, Fields: map[string]string{"accent": "slate", "theme": "system"}},
 		{Kind: "seo", Slug: "site", Title: "Site search and sharing", Enabled: true, Fields: map[string]string{"seo_title": "Kiet Tran | Linux System Engineer", "seo_description": "Linux system engineering, infrastructure projects, and professional experience."}},
 	}
 	for i, name := range []string{"Operating Systems", "Linux Administration", "Networking", "DNS and Mail Infrastructure", "Databases", "Containers", "CI/CD", "Automation", "Monitoring", "Cloud and Virtualization", "Physical Infrastructure", "Security"} {

@@ -58,6 +58,32 @@ try {
   await signIn(page);
   check(await page.request.post("/admin/projects/save", { form: { csrf: "invalid", title: "Invalid request" } }), 403);
 
+  check(await page.goto("/admin/projects"));
+  const selectAll = page.getByRole("checkbox", { name: "Select all", exact: true });
+  const selections = page.locator('input[name="selection"]');
+  const checkedSelections = page.locator('input[name="selection"]:checked');
+  await selectAll.press("Space");
+  assert.equal(await checkedSelections.count(), await selections.count());
+  await selections.first().uncheck();
+  assert(await selectAll.evaluate(checkbox => checkbox.indeterminate));
+  await selectAll.press("Space");
+  await selectAll.press("Space");
+  assert.equal(await checkedSelections.count(), 0);
+
+  check(await page.goto("/admin/projects?q=network-lab"));
+  assert.equal(await selections.count(), 1);
+  await selectAll.check();
+  await page.getByRole("button", { name: "Unpublish selected", exact: true }).click();
+  await page.waitForURL("**/admin/projects");
+  check(await page.request.get("/projects/network-lab"), 404);
+  check(await page.request.get("/projects/registry-lab"));
+  check(await page.goto("/admin/projects?state=draft"));
+  assert.equal(await selections.count(), 1);
+  await selectAll.check();
+  await page.getByRole("button", { name: "Publish selected", exact: true }).click();
+  await page.waitForURL("**/admin/projects");
+  check(await page.request.get("/projects/network-lab"));
+
   await page.goto("/admin/media");
   await page.locator('input[type="file"]').setInputFiles({ name: "sample-resume.pdf", mimeType: "application/pdf", buffer: demoPDF() });
   await page.getByLabel("Display title").fill("Fixture résumé");

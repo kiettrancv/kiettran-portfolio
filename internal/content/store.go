@@ -288,9 +288,12 @@ func (s *Store) SetPublication(ctx context.Context, id, version int64, publish b
 
 type Publication struct{ ID, Version int64 }
 
+// MaxPublicationEntries limits the number of records in one publication transaction.
+const MaxPublicationEntries = 50
+
 func (s *Store) SetPublications(ctx context.Context, kind string, entries []Publication, publish bool) error {
-	if len(entries) == 0 || len(entries) > 50 {
-		return fmt.Errorf("Select between one and fifty records.")
+	if len(entries) == 0 || len(entries) > MaxPublicationEntries {
+		return fmt.Errorf("Select between 1 and %d records.", MaxPublicationEntries)
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
