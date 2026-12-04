@@ -1,5 +1,19 @@
 # Performance and resource report
 
+## December 4 Linux container smoke test
+
+Built the release Dockerfile at revision `d81ba9a` for Linux amd64 on the owner's VM. Docker Engine 28.1.1 ran the image with a fresh isolated data mount, a read-only root filesystem, and networking disabled.
+
+| Measurement | Observed value |
+| --- | ---: |
+| Image size reported by Docker Engine | 35,102,616 bytes |
+| Artifact size reported by Harbor | 14,999,233 bytes |
+| Idle container memory reported by Docker stats | 9.09 MiB |
+| CPU quota / period reported by cgroup v1 | 50,000 / 100,000 microseconds |
+| Memory limit reported by cgroup v1 | 268,435,456 bytes |
+
+Liveness, readiness, SQLite verification and restart with the same data mount passed. The kernel reported unavailable swap-limit accounting. The idle value is one sample. Workload and peak memory measurements remain to be run with representative staging content. [Staging runtime checklist](STAGING.md)
+
 ## Phase 9 native runtime
 
 Measured December 3, 2026 at 15:04 (UTC+7) on Windows 11 build 26200, an Intel Core i7-14650HX and 24 reported logical processors. The server, CLI and archive helper used stripped, CGO-free Go 1.27.4 builds and a synthetic loopback fixture. The server used `GOMEMLIMIT=192MiB`. Process RSS refers to the Windows working set sampled after each workload. Peak working set is cumulative across the server's run. CPU is sampled process time, with no native CPU quota. Backup stages use separate, quiesced processes.
@@ -21,7 +35,7 @@ The homepage large-catalog benchmark used 120 published projects with approximat
 
 Phase 9 Lighthouse 13.7.0 in Edge 158 used default mobile emulation and a fresh profile. The synthetic homepage scored 100 for performance, accessibility, SEO and best practices. It transferred 155.2 KiB, including 752 bytes of gzipped JavaScript. LCP was 1.65 s, CLS was 0.0022, and total blocking time was 0 ms. Those lab results met the homepage targets. Field INP remains unmeasured. [Phase 9 Lighthouse measurements](qa/phase9/lighthouse-metrics.json)
 
-The Docker desktop-linux API returned HTTP 500. Backend diagnostics report `WslVirtualMachinePlatformNotEnabled` and `Virtual Machine Platform not enabled / No virtualization available`. Compose rendered but a container could not start. Image size, actual cgroup limits, container working sets, filesystem enforcement and Linux graceful shutdown remain unmeasured. The stripped static Linux amd64 server, CLI and archive binaries measured 18,329,760, 11,710,624 and 2,408,608 bytes. ELF inspection found no program interpreter or dynamic library requirements. [Staging runtime checklist](STAGING.md)
+The Docker desktop-linux API returned HTTP 500. Backend diagnostics report `WslVirtualMachinePlatformNotEnabled` and `Virtual Machine Platform not enabled / No virtualization available`. Compose rendered and the Windows run ended before container startup. The stripped static Linux amd64 server, CLI and archive binaries measured 18,329,760, 11,710,624 and 2,408,608 bytes. ELF inspection found no program interpreter or dynamic library requirements. [Staging runtime checklist](STAGING.md)
 
 ## Phase 8 baseline
 
@@ -45,9 +59,9 @@ Measured December 3, 2026 at 14:30 (UTC+7) on Windows 11 with an Intel Core i7-1
 | Lighthouse CLS | 0.0022 | ≤0.1 |
 | Lighthouse Total Blocking Time | 0 ms | — |
 
-The CPU observation represents a short, unthrottled burst on the Windows host. It averaged 3.65 core-equivalents over the burst, or about 2.02 ms of CPU per response. The 0.5 CPU and 256 MiB memory limits are configured in Compose and checked by the GitLab Docker job. Container runtime enforcement has yet to be measured on the intended deployment engine. The TXT sample covers one common import, and the memory peak includes login and Argon2id. Large photo and Office workloads require their own profiles on staging.
+The CPU observation represents a short, unthrottled burst on the Windows host. It averaged 3.65 core-equivalents over the burst, or about 2.02 ms of CPU per response. The TXT sample covers one common import, and the memory peak includes login and Argon2id. Large photo and Office workloads require their own profiles on staging.
 
-Lighthouse 13.7.0 used Edge 158, a clean profile and its default mobile emulation. INP requires interaction sampling or field data and remains unmeasured. The stripped Linux amd64 server, CLI and archive binaries measured 18,284,704, 11,702,432 and 2,400,416 bytes respectively. The Linux Docker engine was unavailable on the local host, so the production image size remains unmeasured. Build, smoke, enforced resource limits and image-size capture are wired into the GitLab jobs.
+Lighthouse 13.7.0 used Edge 158, a clean profile and its default mobile emulation. INP requires interaction sampling or field data and remains unmeasured. The stripped Linux amd64 server, CLI and archive binaries measured 18,284,704, 11,702,432 and 2,400,416 bytes respectively. Build, smoke, enforced resource limits and image-size capture are wired into the GitLab jobs.
 
 ## Reproduce
 
